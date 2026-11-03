@@ -146,6 +146,7 @@ export default function TrendingNow({ articles }: { articles: Article[] }) {
             <Link
               key={`${item.id}-${i}`}
               href={`/${getCategorySlugForArticle(item.category_name)}/${item.slug}`}
+              prefetch={false}
               className="w-[200px] md:w-[240px] shrink-0 bg-white border border-gray-200 shadow-sm hover:shadow-md transition-all duration-300 rounded-lg overflow-hidden group dark:bg-slate-900 dark:border-slate-800 dark:shadow-none"
             >
               <div className="h-28 relative overflow-hidden">

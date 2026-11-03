@@ -17,7 +17,7 @@ export default function PopularConversations({ articles = [] }: { articles?: Art
       <div className="flex flex-col gap-5">
         {displayItems.length > 0 ? (
           displayItems.map((item, i) => (
-            <Link href={`/${item.cat}/${item.slug}`} key={i}>
+            <Link href={`/${item.cat}/${item.slug}`} prefetch={false} key={i}>
               <motion.div 
                 initial={{ opacity: 0, x: 50 }}
                 whileInView={{ opacity: 1, x: 0 }}

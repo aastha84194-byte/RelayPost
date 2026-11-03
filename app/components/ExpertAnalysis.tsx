@@ -120,6 +120,7 @@ export default function ExpertAnalysis({ articles }: { articles: Article[] }) {
             <Link 
               key={`${item.id}-${i}`} 
               href={`/${getCategorySlugForArticle(item.category_name)}/${item.slug}`}
+              prefetch={false}
               className="w-[300px] shrink-0 bg-white p-6 border border-gray-200 rounded-lg shadow-sm hover:shadow-md transition-all duration-300 group dark:bg-slate-900 dark:border-slate-800 dark:shadow-none"
             >
               <div className="flex items-center gap-3 mb-4">

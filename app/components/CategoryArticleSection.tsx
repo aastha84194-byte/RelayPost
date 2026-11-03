@@ -174,6 +174,7 @@ export default function CategoryArticleSection({ title, slug, articles, layout =
               <Link 
                 key={`${item.id}-${i}`} 
                 href={`/${getCategorySlugForArticle(item.category_name || title)}/${item.slug}`}
+                prefetch={false}
                 className="w-[230px] md:w-[280px] shrink-0 bg-white dark:bg-slate-800/40 rounded-[2rem] border border-slate-100 dark:border-slate-800 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 group"
               >
                 <div className="h-40 md:h-44 relative overflow-hidden">
@@ -218,6 +219,7 @@ export default function CategoryArticleSection({ title, slug, articles, layout =
             <Link 
               key={item.id} 
               href={`/${getCategorySlugForArticle(item.category_name || title)}/${item.slug}`}
+              prefetch={false}
               className="w-full shrink-0 bg-white dark:bg-slate-800/40 rounded-[2rem] border border-slate-100 dark:border-slate-800 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 group flex flex-col"
             >
               <div className="h-48 md:h-56 relative overflow-hidden">

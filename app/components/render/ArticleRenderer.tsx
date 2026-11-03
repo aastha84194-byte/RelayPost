@@ -938,6 +938,7 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
                   <Link 
                     key={i} 
                     href={`/${getCategorySlugForArticle(item.category_name)}/${item.slug}`} 
+                    prefetch={false} 
                     className="flex gap-4 group cursor-pointer"
                   >
                      <div className="w-20 h-20 rounded-2xl overflow-hidden shrink-0 shadow-md dark:shadow-none transition-colors duration-300">

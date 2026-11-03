@@ -288,6 +288,7 @@ export default async function NewsDetailPage({ params }: Props) {
                       <Link 
                         key={i} 
                         href={`/news/${item.slug || item.id}`} 
+                        prefetch={false} 
                         className="flex gap-4 group cursor-pointer"
                       >
                          <div className="w-20 h-20 rounded-2xl overflow-hidden shrink-0 shadow-md dark:shadow-none transition-colors duration-300 relative bg-slate-200 dark:bg-slate-800 flex items-center justify-center">

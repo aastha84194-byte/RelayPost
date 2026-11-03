@@ -68,7 +68,7 @@ export function NewsCard({ article, onClick }: { article: NewsArticle, onClick?:
   }
 
   return (
-    <Link href={`/news/${article.slug}`} className="h-full">
+    <Link href={`/news/${article.slug}`} prefetch={false} className="h-full">
       {content}
     </Link>
   );

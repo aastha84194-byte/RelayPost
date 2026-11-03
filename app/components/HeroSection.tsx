@@ -113,6 +113,7 @@ export default function HeroSection({ articles = [] }: { articles?: Article[] })
             >
               <Link
                 href={`/${getCategorySlugForArticle(currentArticle.category_name)}/${currentArticle.slug}`}
+                prefetch={false}
                 className="bg-brand hover:bg-brand-dark text-white px-8 py-3 rounded-full font-bold text-xs md:text-sm inline-flex items-center gap-2 transition-all shadow-xl shadow-brand/20 active:scale-95 uppercase tracking-widest"
               >
                 Read Report
