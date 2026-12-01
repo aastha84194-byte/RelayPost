@@ -80,7 +80,7 @@ You must have attained the age of majority to be able to use and access our Serv
           <section>
             <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-4">9. Contact Us</h2>
             <p className="leading-relaxed">
-              Questions? Email us at kartikkalra2705@gmail.com or visit our <Link href="/contact" className="text-indigo-400 hover:text-indigo-300 transition-colors underline underline-offset-4">Contact Page</Link>.
+              Questions? Email us at contact@relaypost.me or visit our <Link href="/contact" className="text-indigo-400 hover:text-indigo-300 transition-colors underline underline-offset-4">Contact Page</Link>.
             </p>
           </section>
         </div>
