@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
    Save, Eye, Layout, Type, Image as ImageIcon, Trash2, GripVertical,
@@ -9,13 +9,31 @@ import {
    Type as TypeIcon, AlignLeft, AlignCenter, AlignRight, AlignJustify, Edit3,
    List as ListIcon, ListOrdered, Video, Globe, Code as CodeIcon,
    MessageSquare, ExternalLink, HelpCircle, Upload, Plus, Link as LinkIcon, Sparkles, CheckCircle2, Zap, Calendar,
-   Monitor, Tablet, Smartphone
+   Monitor, Tablet, Smartphone, ShieldCheck, Copy
 } from "lucide-react";
 import { Article, ContentBlock, SectionType, TemplateType, ThemeType, ArticleStatus } from "@/lib/types";
 import { motion, Reorder, AnimatePresence } from "framer-motion";
 import MediaLibrary from "../../components/MediaLibrary";
 import FloatingToolbar from "../../components/FloatingToolbar";
 import BlockPicker from "../../components/BlockPicker";
+import RichTextEditor, {
+   LinkSelectionContext,
+   applyLinkToContext,
+   buildAnchorHtml,
+   unlinkContext
+} from "../../components/RichTextEditor";
+import LinkModal from "../../components/LinkModal";
+import {
+   ExtractedArticleLink,
+   LinkConfig,
+   LinkPreset,
+   buildRelAttribute,
+   extractLinksFromBlocks,
+   getArticleCanonicalPath,
+   normalizeLinkUrl,
+   sanitizeRichHtml,
+   stripHtmlToText
+} from "@/lib/richText";
 import toast from "react-hot-toast";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, Cell } from 'recharts';
 
@@ -71,6 +89,34 @@ export default function AdvancedEditorPage() {
    const [categories, setCategories] = useState<any[]>([]);
    const [newKeyword, setNewKeyword] = useState("");
    const [showMediaLibrary, setShowMediaLibrary] = useState<{ open: boolean, blockId?: string }>({ open: false });
+
+   const lastSelectionRef = useRef<LinkSelectionContext | null>(null);
+   const [linkModal, setLinkModal] = useState<{
+      open: boolean;
+      context: LinkSelectionContext | null;
+      targetBlockId?: string;
+      targetFieldKey?: string;
+      initialHref?: string;
+      initialText?: string;
+      initialRel?: string;
+      initialTarget?: string;
+      initialTitle?: string;
+   }>({ open: false, context: null });
+
+   const insertedLinks = useMemo(
+      () => extractLinksFromBlocks(article.content_blocks || []),
+      [article.content_blocks]
+   );
+
+   const linkStats = useMemo(() => {
+      return insertedLinks.reduce(
+         (acc, l) => {
+            acc[l.badge.key] = (acc[l.badge.key] || 0) + 1;
+            return acc;
+         },
+         { dofollow: 0, nofollow: 0, sponsored: 0, ugc: 0, internal: 0 } as Record<string, number>
+      );
+   }, [insertedLinks]);
 
    useEffect(() => {
       const fetchCategories = async () => {
@@ -148,7 +194,7 @@ export default function AdvancedEditorPage() {
          const payload = {
             title: article.title,
             excerpt: article.excerpt,
-            content_snippet: article.content_blocks.slice(0, 3).map(b => b.content).join(" ")
+            content_snippet: article.content_blocks.slice(0, 3).map(b => stripHtmlToText(b.content)).join(" ")
          };
 
          const res = await fetch(`${API_BASE}/admin/articles/suggest-keywords`, {
@@ -209,7 +255,7 @@ export default function AdvancedEditorPage() {
                type === "bullet_list" || type === "numbered_list" ? { items: ["List item 1"] } :
                   type === "callout" ? { calloutType: "info", icon: "💡", title: "Note" } :
                      type === "faq_block" ? { questions: [{ question: "Q?", answer: "A!" }] } :
-                        type === "cta_block" ? { title: "CTA Title", buttonText: "Click Here" } :
+                        type === "cta_block" ? { title: "CTA Title", buttonText: "Click Here", url: "", rel: "sponsored nofollow", target: "_blank" } :
                            type === "youtube_embed" ? { videoId: "" } :
                               type === "code_block" ? { language: "typescript" } :
                                  type === "table" ? { tableData: { headers: ["Header 1"], rows: [["Cell 1"]] } } : {}
@@ -241,6 +287,241 @@ export default function AdvancedEditorPage() {
       }));
    };
 
+   const getBlockRichFieldHtml = (blockId: string, fieldKey: string): string => {
+      const block = article.content_blocks.find(b => b.id === blockId);
+      if (!block) return "";
+      if (fieldKey === "content") return typeof block.content === "string" ? block.content : "";
+      if (fieldKey.startsWith("item-")) {
+         const idx = parseInt(fieldKey.replace("item-", ""), 10);
+         return block.metadata?.items?.[idx] || "";
+      }
+      if (fieldKey.startsWith("faq-answer-")) {
+         const idx = parseInt(fieldKey.replace("faq-answer-", ""), 10);
+         return block.metadata?.questions?.[idx]?.answer || "";
+      }
+      return "";
+   };
+
+   const updateBlockRichField = (blockId: string, fieldKey: string, html: string) => {
+      setArticle(prev => ({
+         ...prev,
+         content_blocks: prev.content_blocks.map(b => {
+            if (b.id !== blockId) return b;
+            if (fieldKey === "content") {
+               return { ...b, content: html };
+            }
+            if (fieldKey.startsWith("item-")) {
+               const idx = parseInt(fieldKey.replace("item-", ""), 10);
+               const items = [...((b.metadata?.items as string[]) || [])];
+               if (!Number.isNaN(idx) && idx >= 0 && idx < items.length) {
+                  items[idx] = html;
+               }
+               return { ...b, metadata: { ...b.metadata, items } };
+            }
+            if (fieldKey.startsWith("faq-answer-")) {
+               const idx = parseInt(fieldKey.replace("faq-answer-", ""), 10);
+               const questions = [...(b.metadata?.questions || [])];
+               if (!Number.isNaN(idx) && idx >= 0 && idx < questions.length) {
+                  questions[idx] = { ...questions[idx], answer: html };
+               }
+               return { ...b, metadata: { ...b.metadata, questions } };
+            }
+            return b;
+         })
+      }));
+   };
+
+   const handleOpenLinkFromSelection = (ctx: LinkSelectionContext) => {
+      lastSelectionRef.current = ctx;
+      setLinkModal({
+         open: true,
+         context: ctx,
+         targetBlockId: ctx.blockId,
+         targetFieldKey: ctx.fieldKey,
+         initialHref: ctx.initialHref || "",
+         initialText: ctx.selectedText || "",
+         initialRel: ctx.initialRel || "",
+         initialTarget: ctx.initialTarget || "",
+         initialTitle: ctx.initialTitle || "",
+      });
+   };
+
+   const handleOpenLinkForTarget = (
+      blockId?: string,
+      fieldKey: string = "content",
+      preset?: { href?: string; text?: string; rel?: string; target?: string }
+   ) => {
+      const saved = lastSelectionRef.current;
+      let resolvedBlockId = blockId;
+      let resolvedFieldKey = fieldKey;
+      let matchedContext: LinkSelectionContext | null = null;
+
+      if (saved && saved.rootEl?.isConnected) {
+         if (!resolvedBlockId || (saved.blockId === resolvedBlockId && saved.fieldKey === resolvedFieldKey)) {
+            matchedContext = saved;
+            resolvedBlockId = saved.blockId;
+            resolvedFieldKey = saved.fieldKey;
+         }
+      }
+
+      if (!resolvedBlockId) {
+         const richBlockTypes = new Set(["paragraph", "heading", "quote", "callout", "cta_block"]);
+         const active = article.content_blocks.find(b => b.id === activeBlockId && richBlockTypes.has(b.type));
+         const fallback = active || [...article.content_blocks].reverse().find(b => b.type === "paragraph");
+         if (fallback) {
+            resolvedBlockId = fallback.id;
+            resolvedFieldKey = "content";
+         }
+      }
+
+      if (!matchedContext && resolvedBlockId) {
+         const mountedEl = document.querySelector(
+            `[data-rich-editable="true"][data-block-id="${resolvedBlockId}"][data-field-key="${resolvedFieldKey}"]`
+         ) as HTMLElement | null;
+         if (mountedEl) {
+            matchedContext = {
+               blockId: resolvedBlockId,
+               fieldKey: resolvedFieldKey,
+               rootEl: mountedEl,
+               range: null,
+               anchorEl: null,
+               selectedText: "",
+            };
+         }
+      }
+
+      setLinkModal({
+         open: true,
+         context: matchedContext,
+         targetBlockId: resolvedBlockId,
+         targetFieldKey: resolvedFieldKey,
+         initialHref: preset?.href ?? matchedContext?.initialHref ?? "",
+         initialText: matchedContext?.selectedText || preset?.text || "",
+         initialRel: preset?.rel ?? matchedContext?.initialRel ?? "",
+         initialTarget: preset?.target ?? matchedContext?.initialTarget ?? "",
+         initialTitle: matchedContext?.initialTitle || "",
+      });
+   };
+
+   const handleApplyLinkModal = (config: LinkConfig) => {
+      if (linkModal.context && linkModal.context.rootEl?.isConnected) {
+         const nextHtml = applyLinkToContext(linkModal.context, config);
+         if (nextHtml !== null) {
+            updateBlockRichField(linkModal.context.blockId, linkModal.context.fieldKey, nextHtml);
+            toast.success(linkModal.context.anchorEl ? "Link updated!" : "Link inserted!");
+         }
+         setLinkModal({ open: false, context: null });
+         return;
+      }
+
+      if (linkModal.targetBlockId) {
+         const fieldKey = linkModal.targetFieldKey || "content";
+         const current = getBlockRichFieldHtml(linkModal.targetBlockId, fieldKey);
+         const linkHtml = buildAnchorHtml(config);
+         const trimmedText = stripHtmlToText(current);
+         const nextHtml =
+            !trimmedText || trimmedText === "Start typing..."
+               ? linkHtml
+               : `${current}${/\s$/.test(current) ? "" : " "}${linkHtml}`;
+         updateBlockRichField(linkModal.targetBlockId, fieldKey, nextHtml);
+         toast.success("Link inserted into block!");
+         setLinkModal({ open: false, context: null });
+         return;
+      }
+
+      const linkHtml = buildAnchorHtml(config);
+      const newBlock: ContentBlock = {
+         id: Math.random().toString(36).substr(2, 9),
+         type: "paragraph",
+         content: linkHtml,
+         styles: { align: "left", fontFamily: "Inter" },
+         metadata: {}
+      };
+      setArticle(prev => ({ ...prev, content_blocks: [...prev.content_blocks, newBlock] }));
+      setActiveBlockId(newBlock.id);
+      toast.success("Created paragraph with link!");
+      setLinkModal({ open: false, context: null });
+   };
+
+   const handleRemoveLinkModal = () => {
+      if (linkModal.context && linkModal.context.rootEl?.isConnected) {
+         const nextHtml = unlinkContext(linkModal.context);
+         if (nextHtml !== null) {
+            updateBlockRichField(linkModal.context.blockId, linkModal.context.fieldKey, nextHtml);
+            toast.success("Link removed");
+         }
+      }
+      setLinkModal({ open: false, context: null });
+   };
+
+   const handleQuickUnlink = (ctx: LinkSelectionContext) => {
+      const nextHtml = unlinkContext(ctx);
+      if (nextHtml !== null) {
+         updateBlockRichField(ctx.blockId, ctx.fieldKey, nextHtml);
+         toast.success("Link removed");
+      }
+   };
+
+   const handleUpdateAuditLinkPreset = (link: ExtractedArticleLink, preset: LinkPreset) => {
+      if (link.fieldKey === "cta-url") {
+         const block = article.content_blocks.find(b => b.id === link.blockId);
+         if (!block) return;
+         const openInNewTab = block.metadata?.target === "_blank";
+         const nextRel = buildRelAttribute({
+            nofollow: preset === "nofollow" || preset === "sponsored" || preset === "ugc",
+            sponsored: preset === "sponsored",
+            ugc: preset === "ugc",
+            openInNewTab,
+         });
+         updateBlock(block.id, { metadata: { ...block.metadata, rel: nextRel } });
+         toast.success(`CTA link updated to ${preset}`);
+         return;
+      }
+
+      const currentHtml = getBlockRichFieldHtml(link.blockId, link.fieldKey);
+      const container = document.createElement("div");
+      container.innerHTML = currentHtml;
+      const anchor = container.querySelectorAll("a")[link.indexInField];
+      if (!anchor) return;
+
+      const openInNewTab = anchor.getAttribute("target") === "_blank";
+      const nextRel = buildRelAttribute({
+         nofollow: preset === "nofollow" || preset === "sponsored" || preset === "ugc",
+         sponsored: preset === "sponsored",
+         ugc: preset === "ugc",
+         openInNewTab,
+      });
+      if (nextRel) anchor.setAttribute("rel", nextRel);
+      else anchor.removeAttribute("rel");
+
+      updateBlockRichField(link.blockId, link.fieldKey, container.innerHTML);
+      toast.success(`Updated link to ${preset}`);
+   };
+
+   const handleRemoveAuditLink = (link: ExtractedArticleLink) => {
+      if (link.fieldKey === "cta-url") {
+         const block = article.content_blocks.find(b => b.id === link.blockId);
+         if (!block) return;
+         updateBlock(block.id, { metadata: { ...block.metadata, url: "" } });
+         toast.success("CTA link cleared");
+         return;
+      }
+
+      const currentHtml = getBlockRichFieldHtml(link.blockId, link.fieldKey);
+      const container = document.createElement("div");
+      container.innerHTML = currentHtml;
+      const anchor = container.querySelectorAll("a")[link.indexInField];
+      if (!anchor || !anchor.parentNode) return;
+
+      while (anchor.firstChild) {
+         anchor.parentNode.insertBefore(anchor.firstChild, anchor);
+      }
+      anchor.parentNode.removeChild(anchor);
+      container.normalize();
+      updateBlockRichField(link.blockId, link.fieldKey, container.innerHTML);
+      toast.success("Link removed");
+   };
+
    useEffect(() => {
       if (!slashMenu.open) return;
 
@@ -257,7 +538,7 @@ export default function AdvancedEditorPage() {
             const activeBlock = article.content_blocks.find(b => b.id === activeBlockId);
             if (activeBlock) {
                const index = article.content_blocks.indexOf(activeBlock);
-               updateBlock(activeBlockId!, { content: activeBlock.content.replace('/', '') });
+               updateBlock(activeBlockId!, { content: activeBlock.content.replace(/\/$/, '') });
                addBlock(block.id as any, index + 1);
             }
             setSlashMenu(prev => ({ ...prev, open: false }));
@@ -302,14 +583,14 @@ export default function AdvancedEditorPage() {
                parent = parent.parentElement as HTMLElement;
             }
             if (parent && parent.dataset.blockId) {
-               updateBlock(parent.dataset.blockId, { content: parent.innerHTML });
+               updateBlockRichField(parent.dataset.blockId, parent.dataset.fieldKey || "content", parent.innerHTML);
             }
          }
       } catch (e) { console.error("AI Rewrite failed", e); }
    };
 
    const getEditorialStats = () => {
-      const allText = article.content_blocks.map(b => b.content).join(" ").replace(/<[^>]*>?/gm, '');
+      const allText = article.content_blocks.map(b => stripHtmlToText(b.content)).join(" ");
       const words = allText.split(/\s+/).filter(Boolean);
       const wordCount = words.length;
       const readTime = Math.ceil(wordCount / 200);
@@ -384,8 +665,30 @@ export default function AdvancedEditorPage() {
             <FloatingToolbar
                onFormat={(cmd, val) => document.execCommand(cmd, false, val)}
                onAIRewrite={handleAIRewrite}
+               onOpenLinkModal={handleOpenLinkFromSelection}
+               onUnlink={handleQuickUnlink}
+               disabled={linkModal.open}
             />
          )}
+
+         <AnimatePresence>
+            {linkModal.open && (
+               <LinkModal
+                  open={linkModal.open}
+                  isEditingExisting={Boolean(linkModal.context?.anchorEl)}
+                  initialHref={linkModal.initialHref}
+                  initialText={linkModal.initialText}
+                  initialRel={linkModal.initialRel}
+                  initialTarget={linkModal.initialTarget}
+                  initialTitle={linkModal.initialTitle}
+                  suggestedLinks={linkSuggestions}
+                  currentArticleId={article.id}
+                  onClose={() => setLinkModal({ open: false, context: null })}
+                  onApply={handleApplyLinkModal}
+                  onRemove={linkModal.context?.anchorEl ? handleRemoveLinkModal : undefined}
+               />
+            )}
+         </AnimatePresence>
 
          <AnimatePresence>
             {showMediaLibrary.open && (
@@ -557,7 +860,9 @@ export default function AdvancedEditorPage() {
                                     <div className="flex-1 truncate">
                                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{block.type}</p>
                                        <p className="text-xs text-slate-800 font-bold truncate">
-                                          {typeof block.content === 'string' ? block.content.replace(/<[^>]*>?/gm, '') : `${block.type} Data Object`}
+                                          {typeof block.content === 'string' && block.content.trim()
+                                             ? stripHtmlToText(block.content)
+                                             : block.metadata?.title || `${block.type} Data Object`}
                                        </p>
                                     </div>
                                     <button
@@ -580,23 +885,54 @@ export default function AdvancedEditorPage() {
                                           <div className="p-5 border-t border-slate-100 space-y-6">
                                              {/* Main Input */}
                                              <div>
-                                                <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1.5 block">Block Configuration</label>
+                                                <div className="flex items-center justify-between mb-1.5">
+                                                   <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Block Configuration</label>
+                                                   {(block.type === 'paragraph' || block.type === 'heading' || block.type === 'quote' || block.type === 'callout') && (
+                                                      <button
+                                                         type="button"
+                                                         onMouseDown={(e) => e.preventDefault()}
+                                                         onClick={() => handleOpenLinkForTarget(block.id, "content")}
+                                                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 text-[9px] font-black uppercase tracking-wider transition-colors"
+                                                         title="Insert or edit link at cursor (Ctrl+K)"
+                                                      >
+                                                         <LinkIcon size={11} /> Insert Link
+                                                      </button>
+                                                   )}
+                                                </div>
                                                 {block.type === 'paragraph' || block.type === 'quote' ? (
-                                                   <div
-                                                      contentEditable
-                                                      suppressContentEditableWarning
-                                                      data-block-id={block.id}
-                                                      onBlur={(e) => updateBlock(block.id, { content: e.currentTarget.innerHTML })}
-                                                      dangerouslySetInnerHTML={{ __html: block.content }}
-                                                      className={`w-full text-sm border-none bg-slate-50 rounded-xl p-4 focus:ring-2 focus:ring-indigo-500/20 focus:bg-slate-100 outline-none transition-all font-medium min-h-[100px] ${block.type === 'quote' ? 'border-l-4 border-indigo-500 italic' : ''}`}
-                                                   />
+                                                   <div className="space-y-3">
+                                                      <RichTextEditor
+                                                         blockId={block.id}
+                                                         fieldKey="content"
+                                                         value={block.content || ""}
+                                                         onChange={(html) => updateBlock(block.id, { content: html })}
+                                                         onBlur={(html) => updateBlock(block.id, { content: html })}
+                                                         onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                                         onOpenLinkModal={handleOpenLinkFromSelection}
+                                                         placeholder={block.type === 'quote' ? "Enter quote text... (Select text or press Ctrl+K to link)" : "Write paragraph... (Select text or press Ctrl+K to insert links)"}
+                                                         className={`w-full text-sm border-none bg-slate-50 rounded-xl p-4 focus:ring-2 focus:ring-indigo-500/20 focus:bg-slate-100 outline-none transition-all font-medium min-h-[100px] ${block.type === 'quote' ? 'border-l-4 border-indigo-500 italic' : ''}`}
+                                                      />
+                                                      {block.type === 'quote' && (
+                                                         <input
+                                                            type="text"
+                                                            placeholder="Quote attribution / author (optional)"
+                                                            value={block.metadata?.caption || ''}
+                                                            onChange={(e) => updateBlock(block.id, { metadata: { ...block.metadata, caption: e.target.value } })}
+                                                            className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-indigo-400"
+                                                         />
+                                                      )}
+                                                   </div>
                                                 ) : block.type === 'heading' ? (
-                                                   <div
-                                                      contentEditable
-                                                      suppressContentEditableWarning
-                                                      data-block-id={block.id}
-                                                      onBlur={(e) => updateBlock(block.id, { content: e.currentTarget.innerHTML })}
-                                                      dangerouslySetInnerHTML={{ __html: block.content }}
+                                                   <RichTextEditor
+                                                      blockId={block.id}
+                                                      fieldKey="content"
+                                                      value={block.content || ""}
+                                                      onChange={(html) => updateBlock(block.id, { content: html })}
+                                                      onBlur={(html) => updateBlock(block.id, { content: html })}
+                                                      onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                                      onOpenLinkModal={handleOpenLinkFromSelection}
+                                                      placeholder="Section heading..."
+                                                      singleLine
                                                       className="w-full text-sm font-bold border-none bg-slate-50 rounded-xl p-4 focus:ring-2 focus:ring-indigo-500/20 focus:bg-slate-100 outline-none transition-all"
                                                    />
                                                 ) : block.type === 'image' ? (
@@ -633,22 +969,38 @@ export default function AdvancedEditorPage() {
                                                 ) : block.type === 'bullet_list' || block.type === 'numbered_list' ? (
                                                    <div className="space-y-3">
                                                       {(block.metadata?.items || []).map((item: string, i: number) => (
-                                                         <div key={i} className="flex gap-2 group/item">
-                                                            <div className="w-6 h-8 flex items-center justify-center text-slate-300 font-black text-xs">{i + 1}.</div>
-                                                            <input
-                                                               type="text"
-                                                               value={item}
-                                                               onChange={(e) => {
+                                                         <div key={i} className="flex gap-2 items-start group/item">
+                                                            <div className="w-6 h-8 flex items-center justify-center text-slate-300 font-black text-xs shrink-0">
+                                                               {block.type === 'numbered_list' ? `${i + 1}.` : '•'}
+                                                            </div>
+                                                            <RichTextEditor
+                                                               blockId={block.id}
+                                                               fieldKey={`item-${i}`}
+                                                               value={item || ""}
+                                                               onChange={(html) => {
                                                                   const newItems = [...(block.metadata!.items as string[])];
-                                                                  newItems[i] = e.target.value;
+                                                                  newItems[i] = html;
                                                                   updateBlock(block.id, { metadata: { ...block.metadata, items: newItems } });
                                                                }}
-                                                               className="flex-1 bg-slate-50 border-none rounded-xl p-2.5 text-xs font-medium focus:bg-slate-100 transition-colors"
+                                                               onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                                               onOpenLinkModal={handleOpenLinkFromSelection}
+                                                               singleLine
+                                                               placeholder="List item (Ctrl+K to link)..."
+                                                               className="flex-1 bg-slate-50 rounded-xl p-2.5 text-xs font-medium focus:bg-slate-100 outline-none transition-colors min-h-[36px]"
                                                             />
+                                                            <button
+                                                               type="button"
+                                                               onMouseDown={(e) => e.preventDefault()}
+                                                               onClick={() => handleOpenLinkForTarget(block.id, `item-${i}`)}
+                                                               className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all shrink-0"
+                                                               title="Insert Link in List Item"
+                                                            >
+                                                               <LinkIcon size={13} />
+                                                            </button>
                                                             <button onClick={() => {
                                                                const newItems = (block.metadata!.items as string[]).filter((_, idx) => idx !== i);
                                                                updateBlock(block.id, { metadata: { ...block.metadata, items: newItems } });
-                                                            }} className="opacity-0 group-hover/item:opacity-100 p-2 text-slate-400 hover:text-red-500 transition-all"><Trash2 size={14} /></button>
+                                                            }} className="opacity-0 group-hover/item:opacity-100 p-2 text-slate-400 hover:text-red-500 transition-all shrink-0"><Trash2 size={14} /></button>
                                                          </div>
                                                       ))}
                                                       <button
@@ -735,13 +1087,101 @@ export default function AdvancedEditorPage() {
                                                             />
                                                          </div>
                                                       </div>
-                                                      <textarea
-                                                         rows={3}
-                                                         value={block.content}
-                                                         onChange={(e) => updateBlock(block.id, { content: e.target.value })}
-                                                         className="w-full text-xs font-medium bg-slate-50 border border-slate-100 rounded-xl p-4 focus:ring-2 focus:ring-indigo-500/10 outline-none"
-                                                         placeholder="Deep insight details..."
+                                                      <RichTextEditor
+                                                         blockId={block.id}
+                                                         fieldKey="content"
+                                                         value={block.content || ""}
+                                                         onChange={(html) => updateBlock(block.id, { content: html })}
+                                                         onBlur={(html) => updateBlock(block.id, { content: html })}
+                                                         onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                                         onOpenLinkModal={handleOpenLinkFromSelection}
+                                                         placeholder="Deep insight details (Ctrl+K to insert links)..."
+                                                         className="w-full text-xs font-medium bg-slate-50 border border-slate-100 rounded-xl p-4 focus:ring-2 focus:ring-indigo-500/10 outline-none min-h-[84px]"
                                                       />
+                                                   </div>
+                                                ) : block.type === 'cta_block' ? (
+                                                   <div className="space-y-4">
+                                                      <div className="grid grid-cols-2 gap-3">
+                                                         <div>
+                                                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 block">Headline</label>
+                                                            <input
+                                                               type="text"
+                                                               placeholder="Sponsored Offer Title"
+                                                               value={block.metadata?.title || ''}
+                                                               onChange={(e) => updateBlock(block.id, { metadata: { ...block.metadata, title: e.target.value } })}
+                                                               className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold outline-none focus:border-indigo-400"
+                                                            />
+                                                         </div>
+                                                         <div>
+                                                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 block">Button Label</label>
+                                                            <input
+                                                               type="text"
+                                                               placeholder="Visit Partner"
+                                                               value={block.metadata?.buttonText || ''}
+                                                               onChange={(e) => updateBlock(block.id, { metadata: { ...block.metadata, buttonText: e.target.value } })}
+                                                               className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold outline-none focus:border-indigo-400"
+                                                            />
+                                                         </div>
+                                                      </div>
+                                                      <div>
+                                                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 block">Button Target URL</label>
+                                                         <input
+                                                            type="text"
+                                                            placeholder="https://sponsor.com/offer"
+                                                            value={block.metadata?.url || ''}
+                                                            onChange={(e) => updateBlock(block.id, { metadata: { ...block.metadata, url: e.target.value } })}
+                                                            className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono outline-none focus:border-indigo-400"
+                                                         />
+                                                      </div>
+                                                      <div className="grid grid-cols-2 gap-3">
+                                                         <div>
+                                                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 block">CTA Link SEO Rel</label>
+                                                            <select
+                                                               value={block.metadata?.rel ?? 'sponsored nofollow'}
+                                                               onChange={(e) => updateBlock(block.id, { metadata: { ...block.metadata, rel: e.target.value } })}
+                                                               className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-[10px] font-black uppercase"
+                                                            >
+                                                               <option value="sponsored nofollow">Sponsored + Nofollow</option>
+                                                               <option value="sponsored">Sponsored Only</option>
+                                                               <option value="nofollow">Nofollow</option>
+                                                               <option value="">Dofollow</option>
+                                                            </select>
+                                                         </div>
+                                                         <div className="flex items-end pb-2">
+                                                            <label className="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+                                                               <input
+                                                                  type="checkbox"
+                                                                  checked={(block.metadata?.target ?? '_blank') === '_blank'}
+                                                                  onChange={(e) => updateBlock(block.id, { metadata: { ...block.metadata, target: e.target.checked ? '_blank' : '_self' } })}
+                                                                  className="rounded border-slate-300 text-indigo-600"
+                                                               />
+                                                               Open in new tab
+                                                            </label>
+                                                         </div>
+                                                      </div>
+                                                      <div>
+                                                         <div className="flex items-center justify-between mb-1">
+                                                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">CTA Description</label>
+                                                            <button
+                                                               type="button"
+                                                               onMouseDown={(e) => e.preventDefault()}
+                                                               onClick={() => handleOpenLinkForTarget(block.id, "content")}
+                                                               className="text-[9px] font-black text-indigo-600 hover:underline flex items-center gap-1"
+                                                            >
+                                                               <LinkIcon size={10} /> Link
+                                                            </button>
+                                                         </div>
+                                                         <RichTextEditor
+                                                            blockId={block.id}
+                                                            fieldKey="content"
+                                                            value={block.content || ""}
+                                                            onChange={(html) => updateBlock(block.id, { content: html })}
+                                                            onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                                            onOpenLinkModal={handleOpenLinkFromSelection}
+                                                            placeholder="Describe your call to action..."
+                                                            className="w-full text-xs font-medium bg-slate-50 border border-slate-100 rounded-xl p-3 outline-none min-h-[70px]"
+                                                         />
+                                                      </div>
                                                    </div>
                                                 ) : block.type === 'faq_block' ? (
                                                    <div className="space-y-6">
@@ -760,20 +1200,35 @@ export default function AdvancedEditorPage() {
                                                                value={faq.question}
                                                                onChange={(e) => {
                                                                   const newFqs = [...(block.metadata!.questions as any[])];
-                                                                  newFqs[i].question = e.target.value;
+                                                                  newFqs[i] = { ...newFqs[i], question: e.target.value };
                                                                   updateBlock(block.id, { metadata: { ...block.metadata, questions: newFqs } });
                                                                }}
                                                                className="w-full bg-slate-50 border-none rounded-lg p-2 text-xs font-bold"
                                                             />
-                                                            <textarea
-                                                               placeholder="Technical Answer"
-                                                               value={faq.answer}
-                                                               onChange={(e) => {
+                                                            <div className="flex items-center justify-between">
+                                                               <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider">Answer (Rich Text)</span>
+                                                               <button
+                                                                  type="button"
+                                                                  onMouseDown={(e) => e.preventDefault()}
+                                                                  onClick={() => handleOpenLinkForTarget(block.id, `faq-answer-${i}`)}
+                                                                  className="text-[9px] font-black text-indigo-600 hover:underline flex items-center gap-1"
+                                                               >
+                                                                  <LinkIcon size={10} /> Link
+                                                               </button>
+                                                            </div>
+                                                            <RichTextEditor
+                                                               blockId={block.id}
+                                                               fieldKey={`faq-answer-${i}`}
+                                                               value={faq.answer || ""}
+                                                               onChange={(html) => {
                                                                   const newFqs = [...(block.metadata!.questions as any[])];
-                                                                  newFqs[i].answer = e.target.value;
+                                                                  newFqs[i] = { ...newFqs[i], answer: html };
                                                                   updateBlock(block.id, { metadata: { ...block.metadata, questions: newFqs } });
                                                                }}
-                                                               className="w-full bg-slate-50 border-none rounded-lg p-2 text-xs font-medium min-h-[60px]"
+                                                               onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                                               onOpenLinkModal={handleOpenLinkFromSelection}
+                                                               placeholder="Technical Answer (Ctrl+K to insert links)..."
+                                                               className="w-full bg-slate-50 border-none rounded-lg p-2.5 text-xs font-medium min-h-[60px] outline-none"
                                                             />
                                                          </div>
                                                       ))}
@@ -1018,29 +1473,150 @@ export default function AdvancedEditorPage() {
                         )}
                      </div>
 
-                     {/* Internal Linking */}
-                     <div className="p-6 bg-slate-900 border border-slate-800 rounded-3xl space-y-6 text-white shadow-2xl">
+                     {/* Internal & Related Linking */}
+                     <div className="p-6 bg-slate-900 border border-slate-800 rounded-3xl space-y-5 text-white shadow-2xl">
                         <div className="flex items-center justify-between">
-                           <h5 className="text-[10px] font-black text-indigo-400 uppercase tracking-[0.3em]">Link Persistence</h5>
-                           <LinkIcon size={14} className="text-slate-700" />
+                           <div>
+                              <h5 className="text-[10px] font-black text-indigo-400 uppercase tracking-[0.3em]">Related Links</h5>
+                              <p className="text-[10px] text-slate-400 mt-0.5">Insert internal links directly into active text</p>
+                           </div>
+                           <button
+                              type="button"
+                              onClick={() => handleOpenLinkForTarget()}
+                              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-colors"
+                           >
+                              <LinkIcon size={12} /> Browse All
+                           </button>
                         </div>
 
                         {linkSuggestions.length > 0 ? (
-                           <div className="space-y-3">
-                              {linkSuggestions.map((link, i) => (
-                                 <div key={i} className="p-4 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-between group hover:bg-white/10 transition-all cursor-pointer">
-                                    <div>
-                                       <p className="text-xs font-bold text-white mb-0.5">{link.title}</p>
-                                       <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">/articles/{link.slug}</p>
+                           <div className="space-y-2.5">
+                              {linkSuggestions.map((link, i) => {
+                                 const canonicalPath = getArticleCanonicalPath(link);
+                                 return (
+                                    <div key={i} className="p-3.5 bg-white/5 border border-white/10 rounded-2xl space-y-2.5 hover:bg-white/10 transition-all">
+                                       <div>
+                                          <p className="text-xs font-bold text-white mb-0.5 line-clamp-1">{link.title}</p>
+                                          <p className="text-[9px] font-mono text-slate-400 truncate">{canonicalPath}</p>
+                                       </div>
+                                       <div className="flex items-center gap-2">
+                                          <button
+                                             type="button"
+                                             onClick={() => handleOpenLinkForTarget(undefined, "content", {
+                                                href: canonicalPath,
+                                                text: link.title,
+                                                rel: "",
+                                                target: ""
+                                             })}
+                                             className="flex-1 py-1.5 px-3 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-colors"
+                                          >
+                                             <Plus size={11} /> Insert Link
+                                          </button>
+                                          <button
+                                             type="button"
+                                             onClick={() => {
+                                                navigator.clipboard.writeText(canonicalPath);
+                                                toast.success("Copied relative path!");
+                                             }}
+                                             className="py-1.5 px-2.5 bg-white/10 hover:bg-white/20 rounded-lg text-[9px] font-black uppercase tracking-wider flex items-center gap-1 text-slate-200 transition-colors"
+                                             title="Copy URL"
+                                          >
+                                             <Copy size={11} />
+                                          </button>
+                                       </div>
                                     </div>
-                                    <ExternalLink size={14} className="text-slate-600 group-hover:text-indigo-400" />
-                                 </div>
-                              ))}
+                                 );
+                              })}
                            </div>
                         ) : (
-                           <div className="py-8 text-center space-y-2">
-                              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Run analysis to find candidates</p>
+                           <div className="py-6 text-center space-y-3">
+                              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                                 Click &quot;Analyze Now&quot; above or browse all articles
+                              </p>
                            </div>
+                        )}
+                     </div>
+
+                     {/* Outbound & Sponsored Link Audit */}
+                     <div className="p-6 bg-white border border-slate-200 rounded-3xl space-y-4 shadow-sm">
+                        <div className="flex items-center justify-between">
+                           <div className="flex items-center gap-2">
+                              <ShieldCheck size={16} className="text-indigo-600" />
+                              <h5 className="text-[10px] font-black text-slate-800 uppercase tracking-[0.2em]">Article Link Audit</h5>
+                           </div>
+                           <span className="text-[10px] font-black text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                              {insertedLinks.length} Links
+                           </span>
+                        </div>
+
+                        {insertedLinks.length > 0 ? (
+                           <>
+                              <div className="flex flex-wrap gap-1.5 text-[9px] font-black uppercase tracking-wider">
+                                 {linkStats.sponsored > 0 && <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">{linkStats.sponsored} Sponsored</span>}
+                                 {linkStats.nofollow > 0 && <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800">{linkStats.nofollow} Nofollow</span>}
+                                 {linkStats.dofollow > 0 && <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">{linkStats.dofollow} Dofollow</span>}
+                                 {linkStats.internal > 0 && <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800">{linkStats.internal} Internal</span>}
+                                 {linkStats.ugc > 0 && <span className="px-2 py-0.5 rounded-md bg-violet-100 text-violet-800">{linkStats.ugc} UGC</span>}
+                              </div>
+
+                              <div className="space-y-2.5 max-h-[280px] overflow-y-auto pr-1 custom-scrollbar">
+                                 {insertedLinks.map((lnk) => (
+                                    <div key={lnk.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+                                       <div className="flex items-start justify-between gap-2">
+                                          <div className="min-w-0 flex-1">
+                                             <p className="text-xs font-bold text-slate-800 truncate">{lnk.text}</p>
+                                             <p className="text-[10px] font-mono text-slate-400 truncate">{lnk.href}</p>
+                                          </div>
+                                          <span className={`shrink-0 px-2 py-0.5 rounded-md text-[8px] font-black uppercase border ${lnk.badge.badgeClass}`}>
+                                             {lnk.badge.shortLabel}
+                                          </span>
+                                       </div>
+                                       <div className="flex items-center justify-between gap-1 pt-1">
+                                          <div className="flex items-center gap-1">
+                                             {(["dofollow", "nofollow", "sponsored"] as LinkPreset[]).map((p) => (
+                                                <button
+                                                   key={p}
+                                                   type="button"
+                                                   onClick={() => handleUpdateAuditLinkPreset(lnk, p)}
+                                                   className={`px-2 py-1 rounded-md text-[8px] font-black uppercase tracking-wider transition-colors ${
+                                                      lnk.badge.key === p || (p === "dofollow" && lnk.badge.key === "internal")
+                                                         ? "bg-slate-900 text-white"
+                                                         : "bg-white border border-slate-200 text-slate-500 hover:text-slate-900"
+                                                   }`}
+                                                >
+                                                   {p}
+                                                </button>
+                                             ))}
+                                          </div>
+                                          <div className="flex items-center gap-1">
+                                             <button
+                                                type="button"
+                                                onClick={() => {
+                                                   setActiveBlockId(lnk.blockId);
+                                                   setActiveTab("content");
+                                                }}
+                                                className="px-2 py-1 rounded-md text-[8px] font-black uppercase text-indigo-600 hover:bg-indigo-50"
+                                             >
+                                                Locate
+                                             </button>
+                                             <button
+                                                type="button"
+                                                onClick={() => handleRemoveAuditLink(lnk)}
+                                                className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                                title="Remove link"
+                                             >
+                                                <Trash2 size={11} />
+                                             </button>
+                                          </div>
+                                       </div>
+                                    </div>
+                                 ))}
+                              </div>
+                           </>
+                        ) : (
+                           <p className="text-[11px] text-slate-400 font-medium text-center py-4">
+                              No links added yet. Select text in any block or press Ctrl+K to insert links.
+                           </p>
                         )}
                      </div>
                   </div>
@@ -1235,50 +1811,267 @@ export default function AdvancedEditorPage() {
                               fontWeight: block.styles?.fontWeight
                            };
 
+                           const previewLinkCls = isPreview
+                              ? "[&_a]:text-indigo-600 [&_a]:font-semibold [&_a]:underline [&_a]:decoration-indigo-600/40 [&_a]:underline-offset-4 hover:[&_a]:decoration-indigo-600"
+                              : "";
+
                            const renderBlock = () => {
                               switch (block.type) {
-                                 case 'paragraph': 
-                                    return <p 
-                                       className="text-lg text-slate-600 leading-relaxed font-medium outline-none" 
-                                       style={s}
-                                       contentEditable={!isPreview}
-                                       suppressContentEditableWarning
-                                       onFocus={() => setActiveBlockId(block.id)}
-                                       onInput={(e) => updateBlock(block.id, { content: e.currentTarget.innerHTML })}
-                                       dangerouslySetInnerHTML={{ __html: block.content }}
-                                    />;
-                                 case 'heading': 
-                                    return React.createElement(`h${block.metadata?.level || 2}`, { 
-                                       className: `font-black text-slate-900 tracking-tight outline-none ${block.metadata?.level === 1 ? 'text-5xl' : block.metadata?.level === 2 ? 'text-3xl' : 'text-xl'}`, 
-                                       style: s,
-                                       contentEditable: !isPreview,
-                                       suppressContentEditableWarning: true,
-                                       onFocus: () => setActiveBlockId(block.id),
-                                       onInput: (e: React.FormEvent<HTMLElement>) => {
-                                          const target = e.currentTarget as HTMLElement;
-                                          const text = target.innerText;
-                                          if (text.endsWith('/')) {
-                                             const sel = window.getSelection();
-                                             if (sel && sel.rangeCount > 0) {
-                                                const range = sel.getRangeAt(0);
-                                                const rect = range.getBoundingClientRect();
-                                                setSlashMenu({ open: true, top: rect.top + window.scrollY + 20, left: rect.left + window.scrollX, filter: "", selectedIndex: 0 });
+                                 case 'paragraph':
+                                    return (
+                                       <RichTextEditor
+                                          tagName="p"
+                                          blockId={block.id}
+                                          fieldKey="content"
+                                          disabled={isPreview}
+                                          value={block.content || ""}
+                                          onFocus={() => setActiveBlockId(block.id)}
+                                          onChange={(html) => updateBlock(block.id, { content: html })}
+                                          onBlur={(html) => updateBlock(block.id, { content: html })}
+                                          onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                          onOpenLinkModal={handleOpenLinkFromSelection}
+                                          placeholder="Start typing... (Highlight text or press Ctrl+K to insert links)"
+                                          className={`text-lg text-slate-600 leading-relaxed font-medium outline-none ${previewLinkCls}`}
+                                          style={s}
+                                       />
+                                    );
+                                 case 'heading': {
+                                    const hLevel = Math.min(6, Math.max(1, block.metadata?.level || 2)) as 1 | 2 | 3 | 4 | 5 | 6;
+                                    const hTag = `h${hLevel}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+                                    return (
+                                       <RichTextEditor
+                                          tagName={hTag}
+                                          blockId={block.id}
+                                          fieldKey="content"
+                                          disabled={isPreview}
+                                          value={block.content || ""}
+                                          onFocus={() => setActiveBlockId(block.id)}
+                                          onChange={(html) => {
+                                             const plain = stripHtmlToText(html);
+                                             if (plain.endsWith('/')) {
+                                                const sel = window.getSelection();
+                                                if (sel && sel.rangeCount > 0) {
+                                                   const range = sel.getRangeAt(0);
+                                                   const rect = range.getBoundingClientRect();
+                                                   setSlashMenu({ open: true, top: rect.top + window.scrollY + 20, left: rect.left + window.scrollX, filter: "", selectedIndex: 0 });
+                                                }
                                              }
-                                          }
-                                          updateBlock(block.id, { content: target.innerHTML });
-                                       },
-                                       dangerouslySetInnerHTML: { __html: block.content }
-                                    });
-                                 case 'quote': 
-                                    return <blockquote 
-                                       className="border-l-[6px] border-indigo-600 pl-8 italic text-2xl text-slate-700 font-serif my-6 outline-none" 
-                                       style={s}
-                                       contentEditable={!isPreview}
-                                       suppressContentEditableWarning
-                                       onFocus={() => setActiveBlockId(block.id)}
-                                       onInput={(e) => updateBlock(block.id, { content: e.currentTarget.innerHTML })}
-                                       dangerouslySetInnerHTML={{ __html: block.content }}
-                                    />;
+                                             updateBlock(block.id, { content: html });
+                                          }}
+                                          onBlur={(html) => updateBlock(block.id, { content: html })}
+                                          onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                          onOpenLinkModal={handleOpenLinkFromSelection}
+                                          singleLine
+                                          placeholder="Heading title..."
+                                          className={`font-black text-slate-900 tracking-tight outline-none ${previewLinkCls} ${block.metadata?.level === 1 ? 'text-5xl' : block.metadata?.level === 2 ? 'text-3xl' : 'text-xl'}`}
+                                          style={s}
+                                       />
+                                    );
+                                 }
+                                 case 'quote':
+                                    return (
+                                       <div className="my-6">
+                                          <RichTextEditor
+                                             tagName="blockquote"
+                                             blockId={block.id}
+                                             fieldKey="content"
+                                             disabled={isPreview}
+                                             value={block.content || ""}
+                                             onFocus={() => setActiveBlockId(block.id)}
+                                             onChange={(html) => updateBlock(block.id, { content: html })}
+                                             onBlur={(html) => updateBlock(block.id, { content: html })}
+                                             onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                             onOpenLinkModal={handleOpenLinkFromSelection}
+                                             placeholder="Enter quote..."
+                                             className={`border-l-[6px] border-indigo-600 pl-8 italic text-2xl text-slate-700 font-serif outline-none ${previewLinkCls}`}
+                                             style={s}
+                                          />
+                                          {block.metadata?.caption && (
+                                             <p className="mt-3 pl-8 text-[11px] font-black uppercase tracking-[0.25em] text-indigo-600">
+                                                — {block.metadata.caption}
+                                             </p>
+                                          )}
+                                       </div>
+                                    );
+                                 case 'bullet_list':
+                                    return (
+                                       <ul className={`space-y-3 my-4 pl-6 list-disc text-lg text-slate-600 font-medium ${previewLinkCls}`} style={s}>
+                                          {(block.metadata?.items || []).map((item: string, i: number) => (
+                                             <li key={i} className="pl-1">
+                                                <RichTextEditor
+                                                   tagName="div"
+                                                   blockId={block.id}
+                                                   fieldKey={`item-${i}`}
+                                                   disabled={isPreview}
+                                                   value={item || ""}
+                                                   onFocus={() => setActiveBlockId(block.id)}
+                                                   onChange={(html) => {
+                                                      const newItems = [...(block.metadata?.items || [])];
+                                                      newItems[i] = html;
+                                                      updateBlock(block.id, { metadata: { ...block.metadata, items: newItems } });
+                                                   }}
+                                                   onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                                   onOpenLinkModal={handleOpenLinkFromSelection}
+                                                   singleLine
+                                                   placeholder="List item..."
+                                                   className={`outline-none ${previewLinkCls}`}
+                                                />
+                                             </li>
+                                          ))}
+                                       </ul>
+                                    );
+                                 case 'numbered_list':
+                                    return (
+                                       <ol className={`space-y-3 my-4 pl-6 list-decimal text-lg text-slate-600 font-medium ${previewLinkCls}`} style={s}>
+                                          {(block.metadata?.items || []).map((item: string, i: number) => (
+                                             <li key={i} className="pl-1">
+                                                <RichTextEditor
+                                                   tagName="div"
+                                                   blockId={block.id}
+                                                   fieldKey={`item-${i}`}
+                                                   disabled={isPreview}
+                                                   value={item || ""}
+                                                   onFocus={() => setActiveBlockId(block.id)}
+                                                   onChange={(html) => {
+                                                      const newItems = [...(block.metadata?.items || [])];
+                                                      newItems[i] = html;
+                                                      updateBlock(block.id, { metadata: { ...block.metadata, items: newItems } });
+                                                   }}
+                                                   onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                                   onOpenLinkModal={handleOpenLinkFromSelection}
+                                                   singleLine
+                                                   placeholder="List item..."
+                                                   className={`outline-none ${previewLinkCls}`}
+                                                />
+                                             </li>
+                                          ))}
+                                       </ol>
+                                    );
+                                 case 'callout':
+                                    return (
+                                       <div className={`my-6 p-6 rounded-3xl border flex gap-4 items-start ${
+                                          block.metadata?.calloutType === 'warning'
+                                             ? 'bg-amber-50/70 border-amber-200'
+                                             : block.metadata?.calloutType === 'success'
+                                                ? 'bg-emerald-50/70 border-emerald-200'
+                                                : 'bg-indigo-50/70 border-indigo-200'
+                                       }`}>
+                                          <div className="w-10 h-10 rounded-xl bg-white shadow-sm flex items-center justify-center shrink-0 text-xl">
+                                             {block.metadata?.icon || '💡'}
+                                          </div>
+                                          <div className="flex-1 min-w-0">
+                                             <p className="text-base font-bold text-slate-900 mb-1">{block.metadata?.title || 'Editorial Note'}</p>
+                                             <RichTextEditor
+                                                tagName="div"
+                                                blockId={block.id}
+                                                fieldKey="content"
+                                                disabled={isPreview}
+                                                value={block.content || ""}
+                                                onFocus={() => setActiveBlockId(block.id)}
+                                                onChange={(html) => updateBlock(block.id, { content: html })}
+                                                onSelectionCapture={(ctx) => { if (ctx) lastSelectionRef.current = ctx; }}
+                                                onOpenLinkModal={handleOpenLinkFromSelection}
+                                                placeholder="Callout text..."
+                                                className={`text-sm text-slate-600 leading-relaxed outline-none ${previewLinkCls}`}
+                                             />
+                                          </div>
+                                       </div>
+                                    );
+                                 case 'faq_block':
+                                    return (
+                                       <div className="my-6 space-y-3">
+                                          {(block.metadata?.questions || []).map((faq, i: number) => (
+                                             <div key={i} className="p-5 bg-slate-50 rounded-2xl border border-slate-100">
+                                                <p className="font-bold text-slate-900 mb-1.5">{faq.question || "Question?"}</p>
+                                                <div
+                                                   className="text-sm text-slate-600 leading-relaxed [&_a]:text-indigo-600 [&_a]:underline [&_a]:font-semibold"
+                                                   dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(faq.answer || "") }}
+                                                />
+                                             </div>
+                                          ))}
+                                       </div>
+                                    );
+                                 case 'cta_block': {
+                                    const safeCtaUrl = block.metadata?.url ? normalizeLinkUrl(block.metadata.url) : "";
+                                    const ctaTarget = block.metadata?.target === "_self" ? undefined : "_blank";
+                                    const rawRel = (block.metadata?.rel || "").trim();
+                                    const ctaRelTokens = rawRel ? rawRel.split(/\s+/) : [];
+                                    if (ctaTarget === "_blank" && !ctaRelTokens.includes("noopener")) {
+                                       ctaRelTokens.push("noopener");
+                                    }
+                                    const ctaRel = ctaRelTokens.length > 0 ? ctaRelTokens.join(" ") : undefined;
+                                    return (
+                                       <div className="my-8 p-8 bg-gradient-to-br from-indigo-600 to-indigo-900 rounded-[2rem] text-center text-white shadow-xl">
+                                          <h3 className="text-2xl font-black tracking-tight mb-2">{block.metadata?.title || 'Connect with Intelligence'}</h3>
+                                          <div
+                                             className="text-white/85 max-w-lg mx-auto text-sm leading-relaxed mb-5 [&_a]:text-white [&_a]:underline [&_a]:font-bold"
+                                             dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(block.content || "") }}
+                                          />
+                                          {safeCtaUrl ? (
+                                             <a
+                                                href={safeCtaUrl}
+                                                target={ctaTarget}
+                                                rel={ctaRel}
+                                                onClick={(e) => { if (!isPreview) e.preventDefault(); }}
+                                                className="inline-block px-8 py-3.5 bg-white text-indigo-700 font-black uppercase tracking-widest text-[10px] rounded-full shadow-lg"
+                                             >
+                                                {block.metadata?.buttonText || 'Click Here'}
+                                             </a>
+                                          ) : (
+                                             <span className="inline-block px-8 py-3.5 bg-white text-indigo-700 font-black uppercase tracking-widest text-[10px] rounded-full shadow-lg">
+                                                {block.metadata?.buttonText || 'Click Here'}
+                                             </span>
+                                          )}
+                                       </div>
+                                    );
+                                 }
+                                 case 'table':
+                                    if (!block.metadata?.tableData) return null;
+                                    return (
+                                       <div className="my-6 overflow-x-auto rounded-2xl border border-slate-200">
+                                          <table className="w-full text-left border-collapse">
+                                             <thead>
+                                                <tr className="bg-slate-50">
+                                                   {block.metadata.tableData.headers?.map((header: string, i: number) => (
+                                                      <th key={i} className="p-3 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200">{header}</th>
+                                                   ))}
+                                                </tr>
+                                             </thead>
+                                             <tbody className="divide-y divide-slate-100">
+                                                {block.metadata.tableData.rows?.map((row: string[], i: number) => (
+                                                   <tr key={i}>
+                                                      {row.map((cell, j) => (
+                                                         <td
+                                                            key={j}
+                                                            className="p-3 text-xs font-medium text-slate-700 [&_a]:text-indigo-600 [&_a]:underline"
+                                                            dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(cell) }}
+                                                         />
+                                                      ))}
+                                                   </tr>
+                                                ))}
+                                             </tbody>
+                                          </table>
+                                       </div>
+                                    );
+                                 case 'code_block':
+                                    return (
+                                       <div className="my-6 rounded-2xl overflow-hidden bg-slate-950 text-indigo-300 p-5 font-mono text-xs overflow-x-auto">
+                                          <pre><code>{block.content}</code></pre>
+                                       </div>
+                                    );
+                                 case 'youtube_embed':
+                                    return block.metadata?.videoId ? (
+                                       <div className="my-6 aspect-video rounded-2xl overflow-hidden bg-slate-100 shadow-lg">
+                                          <iframe
+                                             className="w-full h-full"
+                                             src={`https://www.youtube.com/embed/${block.metadata.videoId}`}
+                                             title="YouTube video player"
+                                             allowFullScreen
+                                          />
+                                       </div>
+                                    ) : (
+                                       <div className="p-4 bg-slate-50 rounded-xl text-[10px] font-black uppercase text-slate-400">YouTube Embed (Set Video ID)</div>
+                                    );
                                  case 'image': return (
                                     <div className="my-6 rounded-[2rem] overflow-hidden shadow-xl">
                                        {block.content ? <img src={block.content} className="w-full h-auto" /> : (
@@ -1364,21 +2157,34 @@ export default function AdvancedEditorPage() {
                                     {/* Content Area */}
                                     {renderBlock()}
                                     
-                                    {/* Right Side Actions (Delete/Settings) */}
+                                    {/* Right Side Actions (Delete/Settings/Link) */}
                                     {!isPreview && (
-                                       <div className={`absolute -right-4 top-6 flex flex-col gap-2 transition-all duration-300 ${hoveredBlockId === block.id ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-2 pointer-events-none'}`}>
+                                       <div className={`absolute -right-4 top-6 flex flex-col gap-2 transition-all duration-300 ${hoveredBlockId === block.id || activeBlockId === block.id ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-2 pointer-events-none'}`}>
                                           <button 
                                              onClick={() => removeBlock(block.id)}
                                              className="w-8 h-8 bg-white border border-slate-200 text-red-500 rounded-full flex items-center justify-center hover:bg-red-50 hover:border-red-200 shadow-sm transition-all"
+                                             title="Delete Block"
                                           >
                                              <Trash2 size={14} />
                                           </button>
                                           <button 
                                              onClick={() => setActiveBlockId(block.id)}
                                              className="w-8 h-8 bg-white border border-slate-200 text-indigo-600 rounded-full flex items-center justify-center hover:bg-indigo-50 hover:border-indigo-200 shadow-sm transition-all"
+                                             title="Block Settings"
                                           >
                                              <SettingsIcon size={14} />
                                           </button>
+                                          {(block.type === 'paragraph' || block.type === 'heading' || block.type === 'quote' || block.type === 'callout') && (
+                                             <button
+                                                type="button"
+                                                onMouseDown={(e) => e.preventDefault()}
+                                                onClick={() => handleOpenLinkForTarget(block.id, "content")}
+                                                className="w-8 h-8 bg-white border border-slate-200 text-emerald-600 rounded-full flex items-center justify-center hover:bg-emerald-50 hover:border-emerald-200 shadow-sm transition-all"
+                                                title="Insert Link in Block (Ctrl+K)"
+                                             >
+                                                <LinkIcon size={14} />
+                                             </button>
+                                          )}
                                        </div>
                                     )}
                                  </motion.div>
@@ -1429,7 +2235,7 @@ export default function AdvancedEditorPage() {
                                  const activeBlock = article.content_blocks.find(b => b.id === activeBlockId);
                                  if (activeBlock) {
                                     const index = article.content_blocks.indexOf(activeBlock);
-                                    updateBlock(activeBlockId!, { content: activeBlock.content.replace('/', '') });
+                                    updateBlock(activeBlockId!, { content: activeBlock.content.replace(/\/$/, '') });
                                     addBlock(block.id as any, index + 1);
                                  }
                                  setSlashMenu({ ...slashMenu, open: false, selectedIndex: 0 });

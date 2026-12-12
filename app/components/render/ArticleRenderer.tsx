@@ -19,6 +19,7 @@ import InlineSubscriptionCTA from '../../components/InlineSubscriptionCTA';
 import CommunityPulse from '../CommunityPulse';
 
 import { getCategorySlugForArticle } from "@/lib/categoryMapping";
+import { sanitizeRichHtml, normalizeLinkUrl } from "@/lib/richText";
 interface ArticleRendererProps {
   article: Article;
   sidebarComponent?: React.ReactNode;
@@ -411,7 +412,8 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
       text: "text-slate-700 dark:text-slate-300",
       heading: "text-slate-900 dark:text-white",
       accent: "text-brand",
-      button: "bg-brand text-white hover:bg-brand-dark"
+      button: "bg-brand text-white hover:bg-brand-dark",
+      link: "[&_a]:text-brand dark:[&_a]:text-indigo-400 [&_a]:font-semibold [&_a]:underline [&_a]:decoration-brand/40 dark:[&_a]:decoration-indigo-400/40 [&_a]:decoration-2 [&_a]:underline-offset-4 hover:[&_a]:text-brand-dark dark:hover:[&_a]:text-indigo-300 hover:[&_a]:decoration-brand [&_a]:transition-colors"
     },
     intelligence: {
       body: "bg-slate-900 dark:bg-[#0A0D1F]",
@@ -419,7 +421,8 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
       text: "text-slate-300 dark:text-slate-400",
       heading: "text-white dark:text-indigo-100",
       accent: "text-indigo-400 font-serif",
-      button: "bg-indigo-600 text-white hover:bg-indigo-700"
+      button: "bg-indigo-600 text-white hover:bg-indigo-700",
+      link: "[&_a]:text-indigo-400 [&_a]:font-semibold [&_a]:underline [&_a]:decoration-indigo-400/40 [&_a]:decoration-2 [&_a]:underline-offset-4 hover:[&_a]:text-indigo-300 hover:[&_a]:decoration-indigo-300 [&_a]:transition-colors"
     },
     sports: {
       body: "bg-orange-50 dark:bg-orange-950/20",
@@ -427,7 +430,8 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
       text: "text-slate-800 dark:text-slate-200",
       heading: "text-slate-900 dark:text-white font-black italic",
       accent: "text-orange-600",
-      button: "bg-orange-600 text-white hover:bg-orange-700"
+      button: "bg-orange-600 text-white hover:bg-orange-700",
+      link: "[&_a]:text-orange-600 dark:[&_a]:text-orange-400 [&_a]:font-semibold [&_a]:underline [&_a]:decoration-orange-600/40 dark:[&_a]:decoration-orange-400/40 [&_a]:decoration-2 [&_a]:underline-offset-4 hover:[&_a]:text-orange-700 dark:hover:[&_a]:text-orange-300 hover:[&_a]:decoration-orange-600 [&_a]:transition-colors"
     }
   }[theme] || {
     body: "bg-[#f0f2f5] dark:bg-slate-950",
@@ -435,7 +439,8 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
     text: "text-slate-700 dark:text-slate-300",
     heading: "text-slate-900 dark:text-white",
     accent: "text-brand",
-    button: "bg-brand text-white hover:bg-brand-dark"
+    button: "bg-brand text-white hover:bg-brand-dark",
+    link: "[&_a]:text-brand dark:[&_a]:text-indigo-400 [&_a]:font-semibold [&_a]:underline [&_a]:decoration-brand/40 dark:[&_a]:decoration-indigo-400/40 [&_a]:decoration-2 [&_a]:underline-offset-4 hover:[&_a]:text-brand-dark dark:hover:[&_a]:text-indigo-300 hover:[&_a]:decoration-brand [&_a]:transition-colors"
   };
 
   return (
@@ -677,21 +682,21 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
                    )} */}
                    
                    {block.type === 'heading' && React.createElement(`h${block.metadata?.level || 2}`, {
-                      className: `font-black tracking-tighter ${themeClasses.heading} ${
+                      className: `font-black tracking-tighter ${themeClasses.heading} ${themeClasses.link} ${
                         block.metadata?.level === 1 ? 'text-3xl md:text-5xl lg:text-6xl mb-8 md:mb-12' :
                         block.metadata?.level === 3 ? 'text-xl md:text-3xl mb-4 md:mb-6' : 
                         'text-lg md:text-2xl mb-3 md:mb-4'
                       }`,
-                      style: blockStyle
-                   }, block.content)}
+                      style: blockStyle,
+                      dangerouslySetInnerHTML: { __html: sanitizeRichHtml(block.content) }
+                   })}
 
                    {block.type === 'paragraph' && (
                      <p 
-                       className={`text-[17px] md:text-xl ${themeClasses.text} leading-[1.8] mb-6 md:mb-8 ${idx === 0 ? `first-letter:text-6xl md:first-letter:text-7xl first-letter:font-black first-letter:${themeClasses.accent.split(' ')[0]} first-letter:mr-3 first-letter:float-left` : ''}`} 
+                       className={`text-[17px] md:text-xl ${themeClasses.text} ${themeClasses.link} leading-[1.8] mb-6 md:mb-8 ${idx === 0 ? `first-letter:text-6xl md:first-letter:text-7xl first-letter:font-black first-letter:${themeClasses.accent.split(' ')[0]} first-letter:mr-3 first-letter:float-left` : ''}`} 
                        style={blockStyle}
-                     >
-                       {block.content}
-                     </p>
+                       dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(block.content) }}
+                     />
                    )}
 
                    {block.type === 'bullet_list' && (
@@ -699,7 +704,10 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
                         {(block.metadata?.items || []).map((item: string, i: number) => (
                            <li key={i} className="relative pl-6 text-lg text-slate-700 dark:text-slate-300 dark:text-slate-200 transition-colors duration-300">
                              <span className="absolute left-0 top-3 w-1.5 h-1.5 bg-brand rounded-full shadow-sm shadow-brand/50 dark:shadow-none transition-colors duration-300" />
-                             {item}
+                             <span
+                               className={themeClasses.link}
+                               dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(item) }}
+                             />
                            </li>
                         ))}
                      </ul>
@@ -709,7 +717,10 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
                      <ol className="space-y-4 mb-8 pl-6 list-decimal">
                         {(block.metadata?.items || []).map((item: string, i: number) => (
                            <li key={i} className="pl-2 text-lg text-slate-700 dark:text-slate-300 font-medium dark:text-slate-200 transition-colors duration-300">
-                             {item}
+                             <span
+                               className={themeClasses.link}
+                               dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(item) }}
+                             />
                            </li>
                         ))}
                      </ol>
@@ -718,8 +729,8 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
                    {block.type === 'quote' && (
                        <div className="my-10 md:my-16 relative">
                           <QuoteIcon className="absolute -top-4 -left-4 md:-top-6 md:-left-6 w-12 h-12 md:w-20 md:h-20 text-brand/10 -rotate-12" />
-                          <blockquote className="relative z-10 text-xl md:text-3xl font-serif italic text-slate-800 dark:text-slate-100 leading-snug text-center max-w-3xl mx-auto">
-                            "{block.content}"
+                          <blockquote className={`relative z-10 text-xl md:text-3xl font-serif italic text-slate-800 dark:text-slate-100 leading-snug text-center max-w-3xl mx-auto ${themeClasses.link}`}>
+                            &ldquo;<span dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(block.content) }} />&rdquo;
                          </blockquote>
                          {block.metadata?.caption && (
                             <cite className="block mt-8 text-[11px] font-black uppercase tracking-[0.3em] text-brand text-center not-italic">
@@ -754,7 +765,11 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
                                 {block.metadata.tableData.rows?.map((row: string[], i: number) => (
                                    <tr key={i} className="hover:bg-slate-50/50 dark:hover:bg-white/5 transition-colors">
                                       {row.map((cell, j) => (
-                                         <td key={j} className="p-4 md:p-6 text-sm font-medium text-slate-700 dark:text-slate-300">{cell}</td>
+                                         <td
+                                           key={j}
+                                           className={`p-4 md:p-6 text-sm font-medium text-slate-700 dark:text-slate-300 ${themeClasses.link}`}
+                                           dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(cell) }}
+                                         />
                                       ))}
                                    </tr>
                                 ))}
@@ -829,7 +844,10 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
                          </div>
                          <div>
                             <p className="text-lg font-bold text-slate-900 dark:text-white mb-1 tracking-tight">{block.metadata?.title || 'Editorial Note'}</p>
-                            <p className="text-slate-600 dark:text-slate-400 leading-relaxed dark:text-slate-300 transition-colors duration-300">{block.content}</p>
+                            <div
+                              className={`text-slate-600 dark:text-slate-400 leading-relaxed dark:text-slate-300 transition-colors duration-300 ${themeClasses.link}`}
+                              dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(block.content) }}
+                            />
                          </div>
                       </div>
                    )}
@@ -840,24 +858,51 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
                          {(block.metadata?.questions || []).map((faq: any, i: number) => (
                             <div key={i} className="p-6 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
                                <p className="font-bold text-slate-900 dark:text-white mb-2">{faq.question}</p>
-                               <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed dark:text-slate-300 transition-colors duration-300">{faq.answer}</p>
+                               <div
+                                 className={`text-slate-600 dark:text-slate-400 text-sm leading-relaxed dark:text-slate-300 transition-colors duration-300 ${themeClasses.link}`}
+                                 dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(faq.answer) }}
+                               />
                             </div>
                          ))}
                       </div>
                    )}
 
-                   {block.type === 'cta_block' && (
-                      <div className="my-10 md:my-16 p-8 md:p-12 bg-gradient-to-br from-brand to-indigo-900 rounded-[2.5rem] text-center shadow-2xl relative overflow-hidden group">
-                         <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10" />
-                         <div className="relative z-10 space-y-4 md:space-y-6">
-                            <h3 className="text-2xl md:text-3xl font-black text-white tracking-tight">{block.metadata?.title || 'Connect with Intelligence'}</h3>
-                            <p className="text-white/80 max-w-lg mx-auto leading-relaxed">{block.content}</p>
-                            <button className="px-10 py-4 bg-white text-brand font-black uppercase tracking-widest text-[10px] rounded-full hover:scale-105 transition-all shadow-xl dark:bg-slate-900">
-                               {block.metadata?.buttonText || 'Contact Us'}
-                            </button>
-                         </div>
-                      </div>
-                   )}
+                   {block.type === 'cta_block' && (() => {
+                      const ctaHref = block.metadata?.url ? normalizeLinkUrl(block.metadata.url) : "";
+                      const ctaTarget = block.metadata?.target === "_self" ? undefined : "_blank";
+                      const rawRel = (block.metadata?.rel || "").trim();
+                      const ctaRelTokens = rawRel ? rawRel.split(/\s+/) : [];
+                      if (ctaTarget === "_blank" && !ctaRelTokens.includes("noopener")) {
+                        ctaRelTokens.push("noopener");
+                      }
+                      const ctaRel = ctaRelTokens.length > 0 ? ctaRelTokens.join(" ") : undefined;
+                      return (
+                        <div className="my-10 md:my-16 p-8 md:p-12 bg-gradient-to-br from-brand to-indigo-900 rounded-[2.5rem] text-center shadow-2xl relative overflow-hidden group">
+                           <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10" />
+                           <div className="relative z-10 space-y-4 md:space-y-6">
+                              <h3 className="text-2xl md:text-3xl font-black text-white tracking-tight">{block.metadata?.title || 'Connect with Intelligence'}</h3>
+                              <div
+                                className="text-white/80 max-w-lg mx-auto leading-relaxed [&_a]:text-white [&_a]:underline [&_a]:decoration-white/60 hover:[&_a]:decoration-white [&_a]:font-bold"
+                                dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(block.content) }}
+                              />
+                              {ctaHref ? (
+                                <a
+                                  href={ctaHref}
+                                  target={ctaTarget}
+                                  rel={ctaRel}
+                                  className="inline-block px-10 py-4 bg-white text-brand font-black uppercase tracking-widest text-[10px] rounded-full hover:scale-105 transition-all shadow-xl dark:bg-slate-900"
+                                >
+                                   {block.metadata?.buttonText || 'Contact Us'}
+                                </a>
+                              ) : (
+                                <button className="px-10 py-4 bg-white text-brand font-black uppercase tracking-widest text-[10px] rounded-full hover:scale-105 transition-all shadow-xl dark:bg-slate-900">
+                                   {block.metadata?.buttonText || 'Contact Us'}
+                                </button>
+                              )}
+                           </div>
+                        </div>
+                      );
+                   })()}
 
                    {block.type === 'youtube_embed' && (
                       <div className="my-12 aspect-video rounded-[2.5rem] overflow-hidden shadow-2xl bg-slate-100 dark:bg-slate-800 border-4 border-white/10">

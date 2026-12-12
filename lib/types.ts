@@ -50,6 +50,8 @@ export interface ContentBlock {
     title?: string; // For cta_block type
     buttonText?: string; // For cta_block type
     url?: string; // For button/cta type
+    rel?: string; // SEO rel attribute for cta/button links
+    target?: string; // _blank or _self for cta/button links
   };
 }
 

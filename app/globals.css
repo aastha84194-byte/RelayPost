@@ -177,3 +177,48 @@ h1, h2, h3 {
 .pause-on-hover:hover .animate-marquee-slow {
   animation-play-state: paused;
 }
+
+/* CMS Rich Text Editor Link Visual Indicators */
+.cms-rich-editor a {
+  color: #4f46e5;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 0 3px;
+  background-color: rgba(79, 70, 229, 0.08);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cms-rich-editor a:hover {
+  background-color: rgba(79, 70, 229, 0.16);
+}
+
+.cms-rich-editor a[rel*="nofollow"] {
+  color: #be123c;
+  text-decoration-style: dashed;
+  text-decoration-color: #fb7185;
+  background-color: rgba(244, 63, 94, 0.08);
+}
+
+.cms-rich-editor a[rel*="ugc"] {
+  color: #6d28d9;
+  text-decoration-style: dotted;
+  text-decoration-color: #8b5cf6;
+  background-color: rgba(139, 92, 246, 0.1);
+}
+
+.cms-rich-editor a[rel*="sponsored"] {
+  color: #b45309;
+  text-decoration-style: solid;
+  text-decoration-color: #f59e0b;
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+.cms-rich-editor:empty:before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  pointer-events: none;
+}
