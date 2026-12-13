@@ -11,6 +11,7 @@ import NetworkBackground from '../../components/NetworkBackground';
 import Footer from '../../components/Footer';
 import { AUTH_BASE } from "@/lib/config";
 import { RedirectHelper } from "@/lib/redirectHelper";
+import { trackGrowthEvent } from "@/lib/tracker";
 
 
 export default function Register() {
@@ -112,6 +113,7 @@ export default function Register() {
       if (!res.ok) throw new Error(data.detail || "Registration failed");
 
       // Successful registration, enter verification wait state
+      trackGrowthEvent({ event_type: "account_signup", content_type: "page", slug: "register" });
       setIsWaitingVerification(true);
       toast.success("Identity created. Please check your email.");
 
@@ -138,6 +140,7 @@ export default function Register() {
             localStorage.setItem('auth_token', data.access_token);
             toast.success("Authentication Sync successful via Google");
             if (data.is_new_user) {
+              trackGrowthEvent({ event_type: "account_signup", content_type: "page", slug: "register-google" });
               setTimeout(() => window.location.href = '/?onboarding=true', 1000);
             } else {
               const target = RedirectHelper.getAndClearTarget();

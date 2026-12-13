@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Cookies from "js-cookie";
 import Link from "next/link";
-import { LayoutDashboard, FileText, Settings, Users, Tags, LogOut, ChevronLeft, Inbox, Zap, Globe } from "lucide-react";
+import { LayoutDashboard, FileText, Settings, Users, Tags, LogOut, ChevronLeft, Inbox, Zap, Globe, Megaphone } from "lucide-react";
 import { API_BASE } from "@/lib/config";
 
 
@@ -114,6 +114,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </Link>
           <Link href="/admin/categories" className="flex items-center gap-3 px-3 py-2 text-gray-600 hover:bg-gray-50 hover:text-indigo-600 rounded-lg transition-colors font-medium text-sm">
             <Tags size={18} /> Categories & Tags
+          </Link>
+          <Link href="/admin/marketing" className="flex items-center gap-3 px-3 py-2 text-gray-600 hover:bg-gray-50 hover:text-indigo-600 rounded-lg transition-colors font-medium text-sm">
+            <Megaphone size={18} /> Growth & Marketing
           </Link>
 
           {role === 'ADMIN' && (

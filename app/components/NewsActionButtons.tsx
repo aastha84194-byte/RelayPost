@@ -4,6 +4,7 @@ import { Share2, Bookmark, BookmarkCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Cookies from 'js-cookie';
 import { API_BASE } from "@/lib/config";
+import { trackGrowthEvent } from "@/lib/tracker";
 
 interface NewsArticleType {
   id: number;
@@ -48,6 +49,13 @@ export default function NewsActionButtons({ newsArticle }: Props) {
 
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);
+    trackGrowthEvent({
+      event_type: "share_click",
+      content_type: "news",
+      content_id: String(newsArticle.id),
+      slug: newsArticle.slug,
+      category: newsArticle.category,
+    });
     toast.success("Link copied to clipboard!", { id: `news-share-${newsArticle.id}` });
   };
 

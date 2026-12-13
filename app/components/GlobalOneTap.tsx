@@ -6,6 +6,7 @@ import Cookies from 'js-cookie';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 import { AUTH_BASE } from "@/lib/config";
+import { trackGrowthEvent } from "@/lib/tracker";
 
 // Reusing the AUTH_BASE logic from login page
  // Adjust if necessary to match actual API_BASE
@@ -38,6 +39,7 @@ export default function GlobalOneTap() {
           toast.success("Successfully authenticated with Google", { id: toastId });
           
           if (data.is_new_user) {
+            trackGrowthEvent({ event_type: "account_signup", content_type: "page", slug: "google-one-tap" });
             window.location.href = '/?onboarding=true';
           } else {
             // Update auth state instantly without full page reload

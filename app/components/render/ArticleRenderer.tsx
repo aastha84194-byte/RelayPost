@@ -9,6 +9,7 @@ import ParticleEffect from "../ParticleEffect";
 import InteractiveHero from "./InteractiveHero";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, AreaChart, Area, Cell } from 'recharts';
 import { recordArticleView, toggleLike, submitReflection, getArticlesBySection, updateArticleDuration } from "@/lib/articles";
+import { trackGrowthEvent } from "@/lib/tracker";
 import Cookies from "js-cookie";
 import toast from "react-hot-toast";
 import Footer from "../Footer";
@@ -246,9 +247,14 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
   React.useEffect(() => {
     if (article.id) {
        const token = Cookies.get("access_token");
-       if (token) {
-         recordArticleView(article.id);
-       }
+       recordArticleView(article.id);
+       trackGrowthEvent({
+         event_type: "page_view",
+         content_type: "article",
+         content_id: article.id,
+         slug: article.slug,
+         category: article.category_name,
+       });
        
        // Fetch related articles if possible
        if (article.homepage_section) {
@@ -274,23 +280,44 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
     }
   }, [article.id, article.homepage_section, article.slug]);
 
-  // Track active reading time
+  // Track active reading time (authenticated duration + anonymous engaged_read >= 30s)
   React.useEffect(() => {
     const articleId = article.id;
     if (!articleId) return;
     const token = Cookies.get("access_token");
-    if (!token) return; // Do not track duration if not logged in
 
     let lastPingTime = Date.now();
+    let totalVisibleSeconds = 0;
+    let engagedSent = false;
 
     const sendPing = () => {
       const now = Date.now();
       const elapsed = Math.floor((now - lastPingTime) / 1000);
       if (elapsed > 0) {
-        updateArticleDuration(articleId, elapsed);
+        totalVisibleSeconds += elapsed;
+        if (token) {
+          updateArticleDuration(articleId, elapsed);
+        }
+        if (!engagedSent && totalVisibleSeconds >= 30) {
+          engagedSent = true;
+          trackGrowthEvent({
+            event_type: "engaged_read",
+            content_type: "article",
+            content_id: articleId,
+            slug: article.slug,
+            category: article.category_name,
+            duration_seconds: totalVisibleSeconds,
+          });
+        }
       }
       lastPingTime = now;
     };
+
+    const engagedTimer = window.setInterval(() => {
+      if (!document.hidden) {
+        sendPing();
+      }
+    }, 15000);
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -303,12 +330,13 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
     window.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
+      window.clearInterval(engagedTimer);
       window.removeEventListener("visibilitychange", handleVisibilityChange);
       if (!document.hidden) {
         sendPing();
       }
     };
-  }, [article.id]);
+  }, [article.id, article.slug, article.category_name]);
 
   const handleLike = async () => {
     if (isLiking) return;
@@ -942,6 +970,13 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
                 <button 
                   onClick={() => {
                     navigator.clipboard.writeText(window.location.href);
+                    trackGrowthEvent({
+                      event_type: "share_click",
+                      content_type: "article",
+                      content_id: article.id,
+                      slug: article.slug,
+                      category: article.category_name,
+                    });
                     toast.success("Link copied to clipboard!");
                   }}
                   className="flex items-center gap-2 group"

@@ -378,12 +378,15 @@ export async function getPublicKeywords(limit?: number): Promise<any[]> {
 
 // --- Discovery & Interactivity ---
 
-export async function subscribeToNewsletter(email: string): Promise<any> {
+export async function subscribeToNewsletter(
+    email: string,
+    meta?: { utm_source?: string; utm_campaign?: string; source_slug?: string }
+): Promise<any> {
     try {
         const res = await fetch(`${API_BASE}/public/newsletter/subscribe`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email })
+            body: JSON.stringify({ email, ...(meta || {}) })
         });
         return await res.json();
     } catch (err) {

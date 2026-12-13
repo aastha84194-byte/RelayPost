@@ -11,14 +11,14 @@ export default function DigestOptOutPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const userId = params.get("user_id");
-    if (!userId) { setStatus("error"); return; }
+    const email = params.get("email");
+    const token = params.get("token");
+    if (!userId && !email) { setStatus("error"); return; }
 
-    // Call the opt-out endpoint using user_id as a token fallback
-    // In production, sign this URL with a secret
     fetch(`${API_BASE}/digest/opt-out-by-id`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: userId }),
+      body: JSON.stringify({ user_id: userId, email, token }),
     })
       .then(r => r.ok ? setStatus("done") : setStatus("error"))
       .catch(() => setStatus("error"));

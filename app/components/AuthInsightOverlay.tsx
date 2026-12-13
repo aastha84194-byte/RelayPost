@@ -6,6 +6,9 @@ import { Sparkles, Zap, TrendingUp, ShieldCheck, ArrowRight, X, Lock, CheckCircl
 import Cookies from "js-cookie";
 import { useRouter } from "next/navigation";
 import { RedirectHelper } from "@/lib/redirectHelper";
+import { subscribeToNewsletter } from "@/lib/articles";
+import { getStoredAttribution, trackGrowthEvent } from "@/lib/tracker";
+import toast from "react-hot-toast";
 
 export interface AuthInsightOverlayProps {
   title?: string;
@@ -23,6 +26,9 @@ export default function AuthInsightOverlay({
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
+  const [leadEmail, setLeadEmail] = useState("");
+  const [leadSubmitting, setLeadSubmitting] = useState(false);
+  const [leadDone, setLeadDone] = useState(false);
 
   useEffect(() => {
     // 1. Check if user is actively authenticated (valid non-expired JWT)
@@ -64,13 +70,55 @@ export default function AuthInsightOverlay({
       return;
     }
 
-    // 3. Trigger after brief delay for smooth entrance
-    const timer = setTimeout(() => {
+    // 3. Open gently after 8 seconds OR 35% scroll so cold referral readers can engage first
+    let opened = false;
+    const openOnce = () => {
+      if (opened) return;
+      opened = true;
       setIsOpen(true);
-    }, 700);
+      window.removeEventListener("scroll", onScroll);
+      clearTimeout(timer);
+    };
+    const onScroll = () => {
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      if (scrollable > 0 && window.scrollY / scrollable >= 0.35) {
+        openOnce();
+      }
+    };
+    const timer = setTimeout(openOnce, 8000);
+    window.addEventListener("scroll", onScroll, { passive: true });
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [slug]);
+
+  const handleQuickEmailCapture = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!leadEmail.trim() || leadSubmitting) return;
+    setLeadSubmitting(true);
+    const attr = getStoredAttribution();
+    const res = await subscribeToNewsletter(leadEmail.trim(), {
+      utm_source: attr.utm_source,
+      utm_campaign: attr.utm_campaign,
+      source_slug: slug,
+    });
+    setLeadSubmitting(false);
+    if (res) {
+      setLeadDone(true);
+      trackGrowthEvent({
+        event_type: "newsletter_signup",
+        content_type: type,
+        slug,
+        category,
+      });
+      toast.success("You're on the Sunday Weekly Digest list!");
+      setTimeout(handleDismiss, 1200);
+    } else {
+      toast.error("Could not save email right now.");
+    }
+  };
 
   const handleDismiss = () => {
     const storageKey = slug ? `relaypost_auth_overlay_dismissed_${slug}` : "relaypost_auth_overlay_dismissed";
@@ -210,6 +258,33 @@ export default function AuthInsightOverlay({
               >
                 Log In
               </button>
+            </div>
+
+            {/* Optional 1-field email capture (no password required) */}
+            <div className="mb-4 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+              {leadDone ? (
+                <div className="flex items-center justify-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 py-2">
+                  <CheckCircle2 size={15} /> Weekly Digest &amp; top stories confirmed!
+                </div>
+              ) : (
+                <form onSubmit={handleQuickEmailCapture} className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="email"
+                    required
+                    value={leadEmail}
+                    onChange={(e) => setLeadEmail(e.target.value)}
+                    placeholder="Or just get Weekly Digest & top stories by email..."
+                    className="flex-1 px-3.5 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={leadSubmitting}
+                    className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {leadSubmitting ? "Saving..." : "Send Me Digest"}
+                  </button>
+                </form>
+              )}
             </div>
 
             {/* Guest dismiss link */}
