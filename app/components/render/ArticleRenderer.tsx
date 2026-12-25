@@ -487,7 +487,7 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
                  className="mb-4 w-80 sm:w-96 bg-white dark:bg-slate-900 rounded-[1.5rem] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] border border-slate-100 dark:border-slate-800 overflow-hidden flex flex-col"
                >
                   {/* Header */}
-                  <div className="bg-gradient-to-r from-[#4f46e5] to-[#0ea5e9] p-4 flex items-center justify-between text-white shrink-0">
+                  <div className="bg-gradient-to-r from-[var(--color-brand)] to-[var(--season-gradient-end)] p-4 flex items-center justify-between text-white shrink-0">
                      <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30">
                            <Brain size={20} className="text-white" />
@@ -605,7 +605,7 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
 
            <button 
              onClick={() => setAskAiOpen(o => !o)} 
-             className="w-14 h-14 rounded-full bg-gradient-to-r from-[#0ea5e9] to-[#4f46e5] text-white flex items-center justify-center shadow-[0_10px_25px_-5px_rgba(79,70,229,0.5)] hover:scale-105 hover:shadow-[0_15px_30px_-5px_rgba(79,70,229,0.6)] transition-all"
+             className="w-14 h-14 rounded-full bg-gradient-to-r from-[var(--season-gradient-end)] to-[var(--color-brand)] text-white flex items-center justify-center shadow-lg shadow-brand/40 hover:scale-105 hover:shadow-xl hover:shadow-brand/50 transition-all"
            >
               <AnimatePresence mode="wait" initial={false}>
                  {askAiOpen ? (
@@ -627,7 +627,7 @@ export default function ArticleRenderer({ article, sidebarComponent }: ArticleRe
         <ParticleEffect mode="attract" />
         
         <div className="absolute top-4 right-4 md:top-8 md:right-8 z-50">
-          <button onClick={handleGenerateSummary} className="flex items-center gap-2 px-4 py-2 bg-indigo-600/80 hover:bg-indigo-600 backdrop-blur-md text-white text-xs font-bold uppercase tracking-wider rounded-full shadow-[0_10px_25px_-5px_rgba(79,70,229,0.5)] transition-all border border-white/20 hover:scale-105">
+          <button onClick={handleGenerateSummary} className="flex items-center gap-2 px-4 py-2 bg-indigo-600/80 hover:bg-indigo-600 backdrop-blur-md text-white text-xs font-bold uppercase tracking-wider rounded-full shadow-lg shadow-brand/40 transition-all border border-white/20 hover:scale-105">
             <Sparkles size={14} /> AI Summary
           </button>
         </div>

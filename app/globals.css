@@ -68,6 +68,284 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Seasonal Theme Tokens (orthogonal to next-themes .dark class) */
+:root {
+  --season-secondary: #0ea5e9;
+  --season-gold: #c3c0ff;
+  --season-accent-soft: #e0e7ff;
+  --season-border-tint: rgba(79, 70, 229, 0.2);
+  --season-gradient-end: #0ea5e9;
+  --season-on-brand: #ffffff;
+}
+
+/* Christmas — Editorial Winter (Cranberry Crimson + Evergreen Pine + Warm Gold) */
+html[data-season="christmas"] {
+  --color-brand: #b91c1c;
+  --color-brand-dark: #991b1b;
+  --color-accent-blue: #b91c1c;
+  --color-accent-purple: #166534;
+  --color-primary: #991b1b;
+  --color-primary-container: #b91c1c;
+  --color-tertiary: #166534;
+  --color-tertiary-container: #15803d;
+  --color-surface-tint: #b91c1c;
+
+  --color-indigo-50: #fef2f2;
+  --color-indigo-100: #fee2e2;
+  --color-indigo-200: #fecaca;
+  --color-indigo-300: #fca5a5;
+  --color-indigo-400: #b91c1c;
+  --color-indigo-500: #dc2626;
+  --color-indigo-600: #b91c1c;
+  --color-indigo-700: #991b1b;
+  --color-indigo-800: #7f1d1d;
+  --color-indigo-900: #450a0a;
+  --color-indigo-950: #2f0606;
+
+  --season-secondary: #166534;
+  --season-gold: #d4a017;
+  --season-accent-soft: #fee2e2;
+  --season-border-tint: rgba(185, 28, 28, 0.22);
+  --season-gradient-end: #166534;
+  --season-on-brand: #ffffff;
+}
+
+html.dark[data-season="christmas"] {
+  --color-brand: #dc2626;
+  --color-brand-dark: #b91c1c;
+  --color-accent-blue: #dc2626;
+  --color-accent-purple: #22c55e;
+  --color-primary: #ef4444;
+  --color-primary-container: #dc2626;
+
+  --color-indigo-300: #fecaca;
+  --color-indigo-400: #f87171;
+  --color-indigo-500: #ef4444;
+  --color-indigo-600: #dc2626;
+  --color-indigo-700: #b91c1c;
+  --color-indigo-900: #450a0a;
+
+  --season-secondary: #22c55e;
+  --season-gold: #fbbf24;
+  --season-accent-soft: rgba(248, 113, 113, 0.35);
+  --season-border-tint: rgba(248, 113, 113, 0.25);
+  --season-gradient-end: #14532d;
+  --season-on-brand: #ffffff;
+}
+
+/* New Year — Midnight Champagne (Antique/Champagne Gold + Midnight Navy + Silver) */
+html[data-season="new-year"] {
+  --color-brand: #a16207;
+  --color-brand-dark: #854d0e;
+  --color-accent-blue: #a16207;
+  --color-accent-purple: #334155;
+  --color-primary: #854d0e;
+  --color-primary-container: #a16207;
+  --color-tertiary: #1e293b;
+  --color-tertiary-container: #334155;
+  --color-surface-tint: #a16207;
+
+  --color-indigo-50: #fefce8;
+  --color-indigo-100: #fef3c7;
+  --color-indigo-200: #fde68a;
+  --color-indigo-300: #fcd34d;
+  --color-indigo-400: #92400e;
+  --color-indigo-500: #ca8a04;
+  --color-indigo-600: #a16207;
+  --color-indigo-700: #854d0e;
+  --color-indigo-800: #713f12;
+  --color-indigo-900: #422006;
+  --color-indigo-950: #281404;
+
+  --season-secondary: #1e293b;
+  --season-gold: #d97706;
+  --season-accent-soft: #fef3c7;
+  --season-border-tint: rgba(161, 98, 7, 0.25);
+  --season-gradient-end: #1e293b;
+  --season-on-brand: #ffffff;
+}
+
+html.dark[data-season="new-year"] {
+  --color-brand: #a16207;
+  --color-brand-dark: #854d0e;
+  --color-accent-blue: #eab308;
+  --color-accent-purple: #cbd5e1;
+  --color-primary: #facc15;
+  --color-primary-container: #a16207;
+
+  --color-indigo-300: #fef08a;
+  --color-indigo-400: #fde047;
+  --color-indigo-500: #ca8a04;
+  --color-indigo-600: #a16207;
+  --color-indigo-700: #854d0e;
+  --color-indigo-900: #422006;
+
+  --season-secondary: #cbd5e1;
+  --season-gold: #facc15;
+  --season-accent-soft: rgba(250, 204, 21, 0.35);
+  --season-border-tint: rgba(250, 204, 21, 0.25);
+  --season-gradient-end: #0f172a;
+  --season-on-brand: #ffffff;
+}
+
+/* Seasonal Navbar Lights, Santa Cap & Shimmer */
+@keyframes seasonal-tealight-roll {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.86);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  30% {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  42% {
+    opacity: 0.88;
+    transform: scale(1.04);
+  }
+  60% {
+    opacity: 0.48;
+    transform: scale(0.88);
+  }
+}
+
+.seasonal-tealight {
+  transform-box: view-box;
+  animation: seasonal-tealight-roll 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.seasonal-tealight-static {
+  opacity: 0.85;
+}
+
+/* Santa Cap first-load drop, bounce & soft fabric settle */
+@keyframes santa-cap-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) rotate(-28deg) scale(0.88, 1.14);
+  }
+  14% {
+    opacity: 1;
+  }
+  42% {
+    opacity: 1;
+    transform: translateY(1.5px) rotate(-5deg) scale(1.12, 0.84);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(-6.5px) rotate(-14deg) scale(0.95, 1.08);
+  }
+  73% {
+    opacity: 1;
+    transform: translateY(0.8px) rotate(-8deg) scale(1.05, 0.94);
+  }
+  87% {
+    opacity: 1;
+    transform: translateY(-1.8px) rotate(-11deg) scale(0.99, 1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(-10deg) scale(1, 1);
+  }
+}
+
+@keyframes santa-cap-tail-flop {
+  0% {
+    transform: rotate(-22deg);
+  }
+  38% {
+    transform: rotate(-28deg);
+  }
+  56% {
+    transform: rotate(18deg);
+  }
+  72% {
+    transform: rotate(-10deg);
+  }
+  86% {
+    transform: rotate(5deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes santa-cap-brim-flex {
+  0%, 36%, 100% {
+    transform: scale(1, 1);
+  }
+  43% {
+    transform: scale(1.08, 0.88);
+  }
+  58% {
+    transform: scale(0.97, 1.05);
+  }
+  74% {
+    transform: scale(1.03, 0.96);
+  }
+}
+
+.santa-cap-drop {
+  transform-origin: 42% 84%;
+  animation: santa-cap-drop 1.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.santa-cap-rest {
+  transform-origin: 42% 84%;
+  transform: rotate(-10deg);
+}
+
+.santa-cap-tail-flop {
+  transform-box: view-box;
+  transform-origin: 18px 8px;
+  animation: santa-cap-tail-flop 1.45s cubic-bezier(0.32, 0.72, 0.32, 1) both;
+}
+
+.santa-cap-tail-rest {
+  transform-box: view-box;
+  transform-origin: 18px 8px;
+  transform: rotate(0deg);
+}
+
+.santa-cap-brim-flex {
+  transform-box: view-box;
+  transform-origin: 16px 22px;
+  animation: santa-cap-brim-flex 1.35s ease-out both;
+}
+
+@keyframes seasonal-shimmer-slide {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.seasonal-shimmer-line {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(250, 204, 21, 0.2) 25%,
+    rgba(254, 240, 138, 0.95) 50%,
+    rgba(250, 204, 21, 0.2) 75%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: seasonal-shimmer-slide 5.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-tealight,
+  .santa-cap-drop,
+  .santa-cap-tail-flop,
+  .santa-cap-brim-flex,
+  .seasonal-shimmer-line {
+    animation: none;
+  }
+}
+
 html, body {
   max-width: 100%;
   font-family: var(--font-body);

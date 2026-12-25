@@ -26,7 +26,7 @@ export default function GoUnlimited() {
         </p>
         <Link 
           href="/pricing" 
-          className="bg-[#4f46e5] hover:bg-[#3730a3] text-white w-full py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-indigo-500/20 text-center block"
+          className="bg-brand hover:bg-brand-dark text-white w-full py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-indigo-500/20 text-center block"
         >
           {isPlus ? "Upgrade to Pro" : "Subscribe Now"}
         </Link>

@@ -14,7 +14,7 @@ export default function TechSpotlight({ articles }: { articles?: Article[] }) {
 
   return (
     <section>
-      <h2 className="text-xl md:text-2xl font-bold text-dark-bg mb-4 border-l-4 border-[#4f46e5] pl-3 dark:text-white transition-colors duration-300">Tech Spotlight</h2>
+      <h2 className="text-xl md:text-2xl font-bold text-dark-bg mb-4 border-l-4 border-brand pl-3 dark:text-white transition-colors duration-300">Tech Spotlight</h2>
       <div className="grid grid-cols-1 md:grid-cols-5 gap-4 md:gap-6">
 
         {/* Large Featured Spotlight */}
@@ -29,12 +29,12 @@ export default function TechSpotlight({ articles }: { articles?: Article[] }) {
             <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/40 to-transparent" />
           </div>
           <div className="absolute bottom-0 left-0 p-6 w-full z-20 pointer-events-none">
-            <span className="inline-block px-3 py-1 bg-[#4f46e5] text-[10px] font-bold text-white rounded-full mb-3 tracking-wider">{mainArticle.category_name?.toUpperCase() || 'TECH'}</span>
+            <span className="inline-block px-3 py-1 bg-brand text-[10px] font-bold text-white rounded-full mb-3 tracking-wider">{mainArticle.category_name?.toUpperCase() || 'TECH'}</span>
             <h3 className="text-xl md:text-2xl font-bold text-white mb-3 leading-tight max-w-[90%]">{mainArticle.title}</h3>
             {mainArticle.ai_summary && (
               <p className="text-gray-300 text-xs md:text-sm mb-4 line-clamp-2 max-w-[90%]">{mainArticle.ai_summary}</p>
             )}
-            <Link href={`/${getCategorySlugForArticle(mainArticle.category_name)}/${mainArticle.slug}`} prefetch={false} className="pointer-events-auto bg-[#4f46e5] hover:bg-[#3730a3] text-white px-5 py-2 rounded-full text-xs md:text-sm font-medium inline-flex items-center gap-1.5 transition-colors shadow-lg">
+            <Link href={`/${getCategorySlugForArticle(mainArticle.category_name)}/${mainArticle.slug}`} prefetch={false} className="pointer-events-auto bg-brand hover:bg-brand-dark text-white px-5 py-2 rounded-full text-xs md:text-sm font-medium inline-flex items-center gap-1.5 transition-colors shadow-lg">
               Read More
               <ArrowRight size={16} />
             </Link>
@@ -55,7 +55,7 @@ export default function TechSpotlight({ articles }: { articles?: Article[] }) {
                 )}
                 <div className="flex flex-col justify-center">
                   <h3 className="font-bold text-sm text-slate-800 dark:text-white line-clamp-2 mb-2">{article.title}</h3>
-                  <span className="text-[10px] font-bold text-[#4f46e5] uppercase tracking-wider">{article.category_name || 'TECH'}</span>
+                  <span className="text-[10px] font-bold text-brand uppercase tracking-wider">{article.category_name || 'TECH'}</span>
                 </div>
               </Link>
             ))}

@@ -12,7 +12,7 @@ export default function TheBriefing() {
           placeholder="Input your email" 
           className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-brand/50 focus:bg-white transition-colors dark:border-slate-800 dark:bg-slate-800"
         />
-        <button className="bg-[#4f46e5] hover:bg-[#3730a3] text-white w-full py-3 rounded-xl text-sm font-medium transition-colors">
+        <button className="bg-brand hover:bg-brand-dark text-white w-full py-3 rounded-xl text-sm font-medium transition-colors">
           Subscribe
         </button>
       </div>

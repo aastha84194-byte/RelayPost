@@ -2,8 +2,11 @@
 import React, { useEffect, useState } from "react";
 import Particles, { initParticlesEngine } from "@tsparticles/react";
 import { loadSlim } from "@tsparticles/slim";
+import { useSeason } from "./SeasonalThemeProvider";
+import { SEASON_PALETTES } from "@/lib/season";
 
 export default function NetworkBackground() {
+  const { season, prefersReducedMotion, fxMode } = useSeason();
   const [init, setInit] = useState(false);
 
   useEffect(() => {
@@ -16,8 +19,12 @@ export default function NetworkBackground() {
 
   if (!init) return <div className="absolute inset-0 z-0 pointer-events-none bg-deep-sea"></div>;
 
+  const palette = SEASON_PALETTES[season];
+  const shouldMove = !prefersReducedMotion && (season === "none" || fxMode === "on");
+
   return (
     <Particles
+      key={season}
       id="tsparticles"
       className="absolute inset-0 z-0 pointer-events-auto"
       options={{
@@ -34,17 +41,17 @@ export default function NetworkBackground() {
               distance: 160,
               links: {
                 opacity: 0.9,
-                color: "#4f46e5",
+                color: palette.grabLinkColor,
               },
             },
           },
         },
         particles: {
           color: {
-            value: "#c3c0ff",
+            value: palette.particleColors,
           },
           links: {
-            color: "#4b4dd8",
+            color: palette.linkColor,
             distance: 150,
             enable: true,
             opacity: 0.3,
@@ -52,7 +59,7 @@ export default function NetworkBackground() {
           },
           move: {
             direction: "none",
-            enable: true,
+            enable: shouldMove,
             outModes: {
               default: "bounce",
             },

@@ -117,7 +117,7 @@ export default function TrendingNow({ articles }: { articles: Article[] }) {
       transition={{ duration: 0.5 }}
     >
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl md:text-2xl font-bold text-dark-bg border-l-4 border-[#4f46e5] pl-3 dark:text-white transition-colors duration-300">Trending Now</h2>
+        <h2 className="text-xl md:text-2xl font-bold text-dark-bg border-l-4 border-brand pl-3 dark:text-white transition-colors duration-300">Trending Now</h2>
         <div className="flex gap-2">
           <button
             onClick={() => changeDirectionAndScroll('left')}

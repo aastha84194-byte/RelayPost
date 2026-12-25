@@ -7,6 +7,10 @@ import { TierProvider } from '@/components/TierProvider';
 import { GoogleAnalytics } from '@next/third-parties/google';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import GlobalOneTap from './components/GlobalOneTap';
+import { SeasonalThemeProvider } from './components/SeasonalThemeProvider';
+import SeasonalEffects from './components/SeasonalEffects';
+import SeasonalCountdownChip from './components/SeasonalCountdownChip';
+import { SEASON_BOOTSTRAP_SCRIPT } from '@/lib/season';
 import { Inter, Manrope } from 'next/font/google';
 import Script from 'next/script';
 
@@ -114,29 +118,38 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
       </head>
       <body className={`${inter.variable} ${manrope.variable}`}>
+        <Script
+          id="season-bootstrap"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: SEASON_BOOTSTRAP_SCRIPT }}
+        />
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange
         >
-          <Toaster position="top-right" toastOptions={{
-              style: {
-                  background: '#1b233a',
-                  color: '#fff',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-              }
-          }} />
-          <TierProvider>
-            <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "45916998595-bd3pc3o44oo0qst9mob0ibsq05te4cjq.apps.googleusercontent.com"}>
-              <GlobalOneTap />
-              {children}
-            </GoogleOAuthProvider>
+          <SeasonalThemeProvider>
+            <SeasonalEffects />
+            <SeasonalCountdownChip />
+            <Toaster position="top-right" toastOptions={{
+                style: {
+                    background: '#1b233a',
+                    color: '#fff',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                }
+            }} />
+            <TierProvider>
+              <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "45916998595-bd3pc3o44oo0qst9mob0ibsq05te4cjq.apps.googleusercontent.com"}>
+                <GlobalOneTap />
+                {children}
+              </GoogleOAuthProvider>
+              
+            </TierProvider>
             
-          </TierProvider>
-          
-          <Analytics />
-          <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID!} />
+            <Analytics />
+            <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID!} />
+          </SeasonalThemeProvider>
         </ThemeProvider>
       </body>
     </html>

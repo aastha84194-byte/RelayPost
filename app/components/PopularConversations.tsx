@@ -26,7 +26,7 @@ export default function PopularConversations({ articles = [] }: { articles?: Art
                 whileHover={{ x: 8 }}
                 className="flex gap-4 items-start group cursor-pointer"
               >
-                <span className="text-3xl font-black text-[#e0e7ff] group-hover:text-brand transition-colors">{i+1}</span>
+                <span className="text-3xl font-black text-[var(--season-accent-soft)] group-hover:text-brand transition-colors">{i+1}</span>
                 <div>
                   <h4 className="font-bold text-dark-bg text-sm leading-snug group-hover:text-brand transition-colors dark:text-white line-clamp-2">{item.title}</h4>
                   <p className="text-xs text-gray-500 mt-1 flex items-center gap-1 group-hover:text-gray-700 transition-colors dark:text-slate-400">

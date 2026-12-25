@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from "react";
 import { ArrowRight, Loader2, Plus, Minus, Lock } from "lucide-react";
 import toast from "react-hot-toast";
+import { useSeason } from "./SeasonalThemeProvider";
+import { SEASON_PALETTES } from "@/lib/season";
 
 declare global {
   interface Window {
@@ -11,6 +13,7 @@ declare global {
 }
 
 export default function SupportMission() {
+  const { season } = useSeason();
   const [amount, setAmount] = useState<string>("99");
   const [isCustomAmount, setIsCustomAmount] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -113,7 +116,7 @@ export default function SupportMission() {
           }
         },
         theme: {
-          color: "#4f46e5", // Indigo-600
+          color: SEASON_PALETTES[season].brand,
         },
       };
 
@@ -153,7 +156,7 @@ export default function SupportMission() {
             disabled={loading}
             className={`px-3 py-2 rounded-full text-sm font-medium transition-colors border ${
               !isCustomAmount && amount === preset.toString()
-                ? "bg-brand text-white border-brand shadow-[0_0_10px_rgba(79,70,229,0.3)]"
+                ? "bg-brand text-white border-brand shadow-md shadow-brand/30"
                 : "bg-dark-surface text-gray-400 border-gray-700/50 hover:border-gray-500 hover:text-white"
             } disabled:opacity-50`}
           >
@@ -165,7 +168,7 @@ export default function SupportMission() {
           disabled={loading}
           className={`px-3 py-2 rounded-full text-sm font-medium transition-colors border ${
             isCustomAmount
-              ? "bg-brand text-white border-brand shadow-[0_0_10px_rgba(79,70,229,0.3)]"
+              ? "bg-brand text-white border-brand shadow-md shadow-brand/30"
               : "bg-dark-surface text-gray-400 border-gray-700/50 hover:border-gray-500 hover:text-white"
           } disabled:opacity-50`}
         >
@@ -175,7 +178,7 @@ export default function SupportMission() {
 
       {/* Custom Amount Input Box */}
       {isCustomAmount && (
-        <div className="flex items-center bg-dark-surface rounded-full px-4 py-0.5 border border-brand shadow-[0_0_10px_rgba(79,70,229,0.2)] transition-colors mb-4">
+        <div className="flex items-center bg-dark-surface rounded-full px-4 py-0.5 border border-brand shadow-md shadow-brand/20 transition-colors mb-4">
           <span className="text-gray-400 text-sm font-medium">₹</span>
           <input 
             type="number" 
@@ -197,7 +200,7 @@ export default function SupportMission() {
       <button 
         onClick={handleContribute}
         disabled={loading || !amount || parseInt(amount) < 1}
-        className="w-full sm:w-auto px-6 py-3 rounded-lg bg-brand hover:bg-brand-dark flex items-center justify-center gap-2 text-white font-medium transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_15px_rgba(79,70,229,0.4)] hover:shadow-[0_0_25px_rgba(79,70,229,0.6)]"
+        className="w-full sm:w-auto px-6 py-3 rounded-lg bg-brand hover:bg-brand-dark flex items-center justify-center gap-2 text-white font-medium transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-brand/30 hover:shadow-xl hover:shadow-brand/40"
       >
         {loading ? (
           <Loader2 size={16} className="animate-spin" />

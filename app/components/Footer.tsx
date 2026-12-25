@@ -11,7 +11,7 @@ export default function Footer() {
           {/* Logo & Description */}
           <div className="col-span-2 md:col-span-1">
             <Link href="/" className="flex items-center gap-2 mb-4 group">
-              <div className="w-8 h-8 md:w-9 md:h-9 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20 group-hover:scale-105 transition-transform duration-300 overflow-hidden">
+              <div className="w-8 h-8 md:w-9 md:h-9 bg-indigo-600/20 ring-1 ring-white/10 rounded-xl flex items-center justify-center shadow-md shadow-indigo-500/10 group-hover:scale-105 transition-transform duration-300 overflow-hidden">
                 <img src="/favicon.ico" alt="Logo" className="w-full h-full object-cover" />
               </div>
               <div className="flex items-center">
@@ -52,7 +52,7 @@ export default function Footer() {
 
         {/* Bottom Bar */}
         <div className="pt-8 border-t border-gray-800 flex flex-col md:flex-row items-center justify-between text-xs text-gray-500 dark:text-slate-400 transition-colors duration-300">
-          <p>Copyright © 2026 RelayPost</p>
+          <p suppressHydrationWarning>Copyright © {new Date().getFullYear()} RelayPost</p>
           <div className="flex gap-6 mt-4 md:mt-0">
             <Link href="/privacy" className="hover:text-gray-300 transition-colors">Privacy Policy</Link>
             <Link href="/terms" className="hover:text-gray-300 transition-colors">Terms of Service</Link>

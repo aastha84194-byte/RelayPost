@@ -6,7 +6,12 @@ import { Search, User, Monitor, Briefcase, Trophy, Heart, Film, Landmark, Micros
 import { motion, useScroll, useMotionValueEvent, AnimatePresence } from "framer-motion";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { ThemeToggle } from "./ThemeToggle";
+import SeasonalToggle from "./SeasonalToggle";
+import SeasonalLightsGarland from "./SeasonalLightsGarland";
+import { useSeason } from "./SeasonalThemeProvider";
 import { useTier } from "@/components/TierProvider";
+
+let hasSeasonalHatDropped = false;
 
 
 import SearchOverlay from "../../components/SearchOverlay";
@@ -81,6 +86,20 @@ export default function Navbar() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const { tier } = useTier();
+  const { season, mounted: seasonMounted, fxMode, prefersReducedMotion } = useSeason();
+  const [animateCap, setAnimateCap] = useState(false);
+
+  useEffect(() => {
+    if (
+      seasonMounted &&
+      (season === "christmas" || season === "new-year") &&
+      !hasSeasonalHatDropped &&
+      fxMode === "on" &&
+      !prefersReducedMotion
+    ) {
+      setAnimateCap(true);
+    }
+  }, [seasonMounted, season, fxMode, prefersReducedMotion]);
   const [userName, setUserName] = useState<string>("User");
 
 
@@ -150,11 +169,151 @@ export default function Navbar() {
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         >
           <div className="w-full">
-            <nav className={`bg-[#0f172a]/80 backdrop-blur-[12px] border-b md:border border-white/10 px-4 md:px-6 py-3 flex items-center justify-between shadow-lg transition-all ${isScrolled ? "md:rounded-full" : "rounded-none md:rounded-full"}`}>
+            <nav className={`relative bg-[#0f172a]/80 backdrop-blur-[12px] border-b md:border border-white/10 px-4 md:px-6 py-3 flex items-center justify-between shadow-lg transition-all ${isScrolled ? "md:rounded-full" : "rounded-none md:rounded-full"}`}>
+              <SeasonalLightsGarland />
               {/* Logo */}
               <Link href="/" className="flex items-center gap-2 group flex-shrink-0">
-                <div className="w-8 h-8 md:w-9 md:h-9 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20 group-hover:scale-105 transition-transform duration-300 overflow-hidden">
-                  <img src="/favicon.ico" alt="Logo" className="w-full h-full object-cover" />
+                <div className="relative">
+                  <div className="w-8 h-8 md:w-9 md:h-9 bg-indigo-600/20 ring-1 ring-white/10 rounded-xl flex items-center justify-center shadow-md shadow-indigo-500/10 group-hover:scale-105 transition-transform duration-300 overflow-hidden">
+                    <img src="/favicon.ico" alt="Logo" className="w-full h-full object-cover" />
+                  </div>
+                  {seasonMounted && season === "christmas" && (
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 36 32"
+                      onAnimationEnd={(e) => {
+                        if (e.animationName === "santa-cap-drop") {
+                          hasSeasonalHatDropped = true;
+                          setAnimateCap(false);
+                        }
+                      }}
+                      className={`w-7 h-7 md:w-[30px] md:h-[30px] absolute -top-[13px] -left-[7px] pointer-events-none z-10 overflow-visible drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)] ${
+                        animateCap ? "santa-cap-drop" : "santa-cap-rest"
+                      }`}
+                    >
+                      <defs>
+                        <linearGradient id="rpSantaFelt" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stopColor="#ef4444" />
+                          <stop offset="55%" stopColor="#dc2626" />
+                          <stop offset="100%" stopColor="#991b1b" />
+                        </linearGradient>
+                        <radialGradient id="rpSantaFluff" cx="38%" cy="32%" r="68%">
+                          <stop offset="0%" stopColor="#ffffff" />
+                          <stop offset="75%" stopColor="#f1f5f9" />
+                          <stop offset="100%" stopColor="#cbd5e1" />
+                        </radialGradient>
+                      </defs>
+
+                      {/* Soft drooping tail & pom-pom (lags behind landing like fabric) */}
+                      <g className={animateCap ? "santa-cap-tail-flop" : "santa-cap-tail-rest"}>
+                        <path
+                          d="M17.5 6.8 C24.5 5.2, 30.2 9.4, 31.4 17.2 C28.2 15.6, 25.0 13.0, 21.8 11.4 Z"
+                          fill="url(#rpSantaFelt)"
+                        />
+                        <path
+                          d="M20.2 8.2 C25.2 7.5, 28.8 10.6, 30.2 15.2"
+                          stroke="rgba(255,255,255,0.28)"
+                          strokeWidth="1.2"
+                          strokeLinecap="round"
+                          fill="none"
+                        />
+                        <circle cx="31.3" cy="18.1" r="3.4" fill="url(#rpSantaFluff)" />
+                        <circle cx="30.2" cy="17.0" r="1.1" fill="#ffffff" opacity="0.85" />
+                      </g>
+
+                      {/* Main cap crown */}
+                      <path
+                        d="M5.2 21.8 C5.8 12.2, 11.5 5.6, 18.8 6.4 C22.5 6.8, 25.4 11.5, 26.2 21.8 Z"
+                        fill="url(#rpSantaFelt)"
+                      />
+                      {/* Subtle fabric crease highlight */}
+                      <path
+                        d="M8.8 19.6 C9.6 13.2, 13.2 8.8, 17.4 8.5"
+                        stroke="rgba(255,255,255,0.25)"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        fill="none"
+                      />
+                      <path
+                        d="M19.6 12.2 C21.2 14.5, 22.0 17.4, 22.4 20.4"
+                        stroke="rgba(127,29,29,0.45)"
+                        strokeWidth="1.2"
+                        strokeLinecap="round"
+                        fill="none"
+                      />
+
+                      {/* Fluffy scalloped fur brim */}
+                      <g className={animateCap ? "santa-cap-brim-flex" : undefined}>
+                        <path
+                          d="M4.0 21.2 C4.0 19.2, 6.2 18.4, 8.2 19.0 C9.6 17.8, 12.2 17.8, 13.8 18.9 C15.6 17.7, 18.4 17.7, 20.0 18.9 C21.8 17.8, 24.4 18.0, 25.6 19.3 C27.2 19.0, 28.6 20.2, 28.4 21.9 C28.2 23.6, 26.6 24.6, 24.8 24.2 C23.2 25.0, 20.8 24.9, 19.2 24.1 C17.4 25.0, 14.8 25.0, 13.0 24.1 C11.2 25.0, 8.8 24.9, 7.2 24.0 C5.2 24.3, 4.0 22.9, 4.0 21.2 Z"
+                          fill="url(#rpSantaFluff)"
+                        />
+                      </g>
+                    </svg>
+                  )}
+                  {seasonMounted && season === "new-year" && (
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 36 32"
+                      onAnimationEnd={(e) => {
+                        if (e.animationName === "santa-cap-drop") {
+                          hasSeasonalHatDropped = true;
+                          setAnimateCap(false);
+                        }
+                      }}
+                      className={`w-7 h-7 md:w-[30px] md:h-[30px] absolute -top-[14px] -left-[7px] pointer-events-none z-10 overflow-visible drop-shadow-[0_2px_5px_rgba(0,0,0,0.5)] ${
+                        animateCap ? "santa-cap-drop" : "santa-cap-rest"
+                      }`}
+                    >
+                      <defs>
+                        <linearGradient id="rpNyHatBody" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stopColor="#1e293b" />
+                          <stop offset="55%" stopColor="#0f172a" />
+                          <stop offset="100%" stopColor="#334155" />
+                        </linearGradient>
+                        <linearGradient id="rpNyGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stopColor="#fef08a" />
+                          <stop offset="50%" stopColor="#facc15" />
+                          <stop offset="100%" stopColor="#ca8a04" />
+                        </linearGradient>
+                        <clipPath id="rpNyConeClip">
+                          <path d="M5.5 22.2 L16.2 4.2 L26.5 22.2 Z" />
+                        </clipPath>
+                      </defs>
+
+                      {/* Shimmering gold tinsel pom-pom at peak (reuses tail wobble!) */}
+                      <g className={animateCap ? "santa-cap-tail-flop" : "santa-cap-tail-rest"} style={{ transformOrigin: "16.2px 5.2px" }}>
+                        <path
+                          d="M16.2 0.2 L17.3 3.2 L20.5 3.6 L17.9 5.3 L18.7 8.2 L16.2 6.5 L13.7 8.2 L14.5 5.3 L11.9 3.6 L15.1 3.2 Z"
+                          fill="url(#rpNyGold)"
+                        />
+                        <circle cx="16.2" cy="4.4" r="1.4" fill="#fffbeb" opacity="0.9" />
+                      </g>
+
+                      {/* Midnight-navy party hat cone */}
+                      <path
+                        d="M5.5 22.2 L16.2 4.2 L26.5 22.2 Z"
+                        fill="url(#rpNyHatBody)"
+                        stroke="rgba(250,204,21,0.45)"
+                        strokeWidth="0.6"
+                      />
+
+                      {/* Diagonal champagne-gold foil stripes clipped inside cone */}
+                      <g clipPath="url(#rpNyConeClip)">
+                        <path d="M4 13 L26 6" stroke="url(#rpNyGold)" strokeWidth="2.1" opacity="0.9" />
+                        <path d="M2 19.2 L28 11.2" stroke="url(#rpNyGold)" strokeWidth="2.1" opacity="0.85" />
+                        <path d="M10 4.5 L11.5 22" stroke="rgba(255,255,255,0.18)" strokeWidth="2" />
+                      </g>
+
+                      {/* Ruffled champagne-gold brim */}
+                      <g className={animateCap ? "santa-cap-brim-flex" : undefined}>
+                        <path
+                          d="M4.2 21.8 C4.2 20.1, 6.2 19.4, 8.0 20.0 C9.6 18.8, 12.2 18.8, 13.8 19.9 C15.5 18.8, 18.1 18.8, 19.8 19.9 C21.4 18.8, 24.0 18.9, 25.4 20.0 C26.8 19.6, 28.1 20.6, 28.0 22.0 C27.9 23.4, 26.2 24.2, 24.6 23.8 C22.8 24.6, 20.4 24.5, 18.8 23.7 C17.0 24.6, 14.6 24.6, 12.8 23.7 C11.0 24.6, 8.6 24.5, 7.0 23.7 C5.4 24.0, 4.2 23.0, 4.2 21.8 Z"
+                          fill="url(#rpNyGold)"
+                        />
+                      </g>
+                    </svg>
+                  )}
                 </div>
                 <div className="flex md:hidden items-center">
                   <span className="text-white font-bold text-lg tracking-tight">RelayPost</span>
@@ -242,6 +401,7 @@ export default function Navbar() {
                   <Search size={18} />
                 </button>
 
+                <SeasonalToggle />
                 <ThemeToggle />
 
                 {isAuthLoading ? (

@@ -11,10 +11,10 @@ export default function InteractiveData() {
   const pauseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const chartsData = [
-    { title: "GLOBAL TECH INDEX", val: "$1,166,524", icon: TrendingUp, color: "text-[#4f46e5]", bg: "bg-[#4f46e5]/10", perc: "+38%" },
+    { title: "GLOBAL TECH INDEX", val: "$1,166,524", icon: TrendingUp, color: "text-brand", bg: "bg-brand/10", perc: "+38%" },
     { title: "RENEWABLE ENERGY ADOPTION", val: "680 +29%", icon: TrendingUp, color: "text-emerald-500", bg: "bg-emerald-500/10", perc: "+200%" },
     { title: "CRYPTOCURRENCY MARKET CAP", val: "$1.36T CAP", icon: TrendingDown, color: "text-purple-500", bg: "bg-purple-500/10", perc: "+242%" },
-    { title: "GLOBAL TECH INDEX", val: "$1,166,524", icon: TrendingUp, color: "text-[#4f46e5]", bg: "bg-[#4f46e5]/10", perc: "+38%" },
+    { title: "GLOBAL TECH INDEX", val: "$1,166,524", icon: TrendingUp, color: "text-brand", bg: "bg-brand/10", perc: "+38%" },
     { title: "RENEWABLE ENERGY ADOPTION", val: "680 +29%", icon: TrendingUp, color: "text-emerald-500", bg: "bg-emerald-500/10", perc: "+200%" },
     { title: "CRYPTOCURRENCY MARKET CAP", val: "$1.36T CAP", icon: TrendingDown, color: "text-purple-500", bg: "bg-purple-500/10", perc: "+242%" }
   ];
@@ -90,7 +90,7 @@ export default function InteractiveData() {
     <section>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-xl md:text-2xl font-bold text-dark-bg mb-1 border-l-4 border-[#4f46e5] pl-3 dark:text-white transition-colors duration-300">Interactive Data</h2>
+          <h2 className="text-xl md:text-2xl font-bold text-dark-bg mb-1 border-l-4 border-brand pl-3 dark:text-white transition-colors duration-300">Interactive Data</h2>
           <p className="text-sm text-gray-500 ml-4 dark:text-slate-400 transition-colors duration-300">Live market trends with animated visualizations</p>
         </div>
         <div className="flex gap-2">
